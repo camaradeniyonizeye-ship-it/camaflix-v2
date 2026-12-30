@@ -1,0 +1,268 @@
+(function () {
+  const config = window.CAMAFLIX_CONFIG;
+  if (!config) throw new Error("Camaflix config.js must load before api.js");
+
+  function readStorage(key, fallback) {
+    try {
+      const value = window.localStorage.getItem(key);
+      return value ? JSON.parse(value) : fallback;
+    } catch (error) {
+      return fallback;
+    }
+  }
+
+  function writeStorage(key, value) {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function asArray(value) {
+    return Array.isArray(value) ? value : [];
+  }
+
+  function normalizeGenres(value) {
+    if (Array.isArray(value)) {
+      return value.map((genre) => String(genre).trim()).filter(Boolean);
+    }
+    if (typeof value === "string") {
+      return value.split(",").map((genre) => genre.trim()).filter(Boolean);
+    }
+    return [];
+  }
+
+  function normalizeTitle(raw, fallbackType) {
+    const source = raw && typeof raw === "object" ? raw : {};
+    const type = source.type === "series" || source.kind === "series" || fallbackType === "series" ? "series" : "movie";
+    const identifier = source.slug || source.id || source.title || source.name || "";
+    const releaseDate = source.release_date || source.releaseDate || "";
+    return Object.assign({}, source, {
+      id: String(source.id !== undefined && source.id !== null ? source.id : identifier),
+      slug: String(source.slug || identifier),
+      title: String(source.title || source.name || "Untitled"),
+      type,
+      description: String(source.description || source.overview || ""),
+      poster: String(source.poster || source.poster_url || source.image || ""),
+      backdrop: String(source.backdrop || source.backdrop_url || source.poster || source.poster_url || ""),
+      year: String(source.year || (releaseDate ? String(releaseDate).slice(0, 4) : "")),
+      genre: normalizeGenres(source.genre || source.genres),
+      country: String(source.country || ""),
+      interpreter: String(source.interpreter || source.dubber || source.abasobanuzi || ""),
+      video_url: String(source.video_url || ""),
+      video_url_2: String(source.video_url_2 || ""),
+      episodes: asArray(source.episodes)
+    });
+  }
+
+  function normalizeDubber(raw, index) {
+    const source = raw && typeof raw === "object" ? raw : { title: String(raw || "") };
+    const title = String(source.title || source.name || `Abasobanuzi ${index + 1}`);
+    return Object.assign({}, source, {
+      id: String(source.id || source.slug || title),
+      slug: String(source.slug || source.id || title),
+      title,
+      poster: String(source.poster || source.poster_url || source.image || ""),
+      description: String(source.description || source.bio || "")
+    });
+  }
+
+  function normalizeCatalog(payload) {
+    const source = Array.isArray(payload) ? { titles: payload } : payload && typeof payload === "object" ? payload : {};
+    const rawTitles = asArray(source.titles).map((item) => normalizeTitle(item, item && item.type));
+    const hasMovies = Array.isArray(source.movies);
+    const hasSeries = Array.isArray(source.series);
+    const movies = hasMovies
+      ? source.movies.map((item) => normalizeTitle(item, "movie"))
+      : rawTitles.filter((item) => item.type === "movie");
+    const series = hasSeries
+      ? source.series.map((item) => normalizeTitle(item, "series"))
+      : rawTitles.filter((item) => item.type === "series");
+    const titles = rawTitles.length && !hasMovies && !hasSeries ? rawTitles : movies.concat(series);
+    const suppliedDubbers = asArray(source.abasobanuzi || source.dubbers).map(normalizeDubber);
+    const dubbers = suppliedDubbers.length ? suppliedDubbers : deriveDubbers(titles);
+    return Object.assign({}, source, {
+      movies,
+      series,
+      titles,
+      abasobanuzi: dubbers
+    });
+  }
+
+  function deriveDubbers(titles) {
+    const seen = new Set();
+    const dubbers = [];
+    titles.forEach((item) => {
+      const name = item.interpreter.trim();
+      const key = name.toLocaleLowerCase();
+      if (!name || seen.has(key)) return;
+      seen.add(key);
+      dubbers.push(normalizeDubber({ id: key, title: name }, dubbers.length));
+    });
+    return dubbers;
+  }
+
+  async function fetchStaticCatalog() {
+    const response = await window.fetch("data/catalog.json", {
+      headers: { Accept: "application/json" },
+      cache: "no-cache"
+    });
+    if (!response.ok) throw new Error(`Catalog request failed with status ${response.status}`);
+    return response.json();
+  }
+
+  function isSupabaseConfigured() {
+    const url = config.supabase && config.supabase.url ? config.supabase.url : "";
+    const key = config.supabase && config.supabase.anonKey ? config.supabase.anonKey : "";
+    return Boolean(url && key && !url.includes("YOUR-PROJECT-REF") && !key.includes("YOUR_"));
+  }
+
+  async function supabaseRequest(table, params) {
+    if (!isSupabaseConfigured()) throw new Error("Supabase placeholders must be replaced before REST requests");
+    const base = config.supabase.url.replace(/\/$/, "");
+    const url = new URL(`${base}/rest/v1/${table}`);
+    url.searchParams.set("select", "*");
+    Object.entries(params || {}).forEach(([key, value]) => url.searchParams.set(key, value));
+    const response = await window.fetch(url.toString(), {
+      headers: {
+        Accept: "application/json",
+        apikey: config.supabase.anonKey,
+        Authorization: `Bearer ${config.supabase.anonKey}`
+      }
+    });
+    if (!response.ok) throw new Error(`Supabase request failed with status ${response.status}`);
+    return response.json();
+  }
+
+  async function fetchSupabaseCatalog() {
+    const tables = config.tables;
+    const results = await Promise.all([
+      supabaseRequest(tables.movies, {}),
+      supabaseRequest(tables.series, {})
+    ]);
+    return normalizeCatalog({ movies: results[0], series: results[1] });
+  }
+
+  async function fetchCatalog() {
+    try {
+      return normalizeCatalog(await fetchStaticCatalog());
+    } catch (staticError) {
+      if (isSupabaseConfigured()) return fetchSupabaseCatalog();
+      throw staticError;
+    }
+  }
+
+  function readCache() {
+    const cached = readStorage(config.cacheKey, null);
+    if (!cached || !cached.data || typeof cached.timestamp !== "number") return null;
+    return cached;
+  }
+
+  function writeCache(data) {
+    writeStorage(config.cacheKey, { timestamp: Date.now(), data });
+  }
+
+  function revalidateCatalog() {
+    fetchCatalog()
+      .then((data) => writeCache(data))
+      .catch(() => undefined);
+  }
+
+  async function loadCatalog(options) {
+    const settings = options || {};
+    const cached = readCache();
+    const fresh = cached && Date.now() - cached.timestamp < config.cacheTTL;
+    if (cached && !settings.force) {
+      if (!fresh) revalidateCatalog();
+      return cached.data;
+    }
+    try {
+      const data = await fetchCatalog();
+      writeCache(data);
+      return data;
+    } catch (error) {
+      if (cached) return cached.data;
+      throw error;
+    }
+  }
+
+  async function getTitle(identifier, type) {
+    const key = String(identifier || "").trim();
+    if (!key) return null;
+    const catalog = await loadCatalog();
+    const existing = catalog.titles.find((item) => {
+      const matchesIdentity = String(item.id) === key || String(item.slug) === key;
+      return matchesIdentity && (!type || item.type === type);
+    });
+    if (existing) return existing;
+    if (!isSupabaseConfigured()) return null;
+    const table = type === "series" ? config.tables.series : config.tables.movies;
+    let rows = await supabaseRequest(table, { slug: `eq.${key}` });
+    if (!rows.length) rows = await supabaseRequest(table, { id: `eq.${key}` });
+    return rows.length ? normalizeTitle(rows[0], type) : null;
+  }
+
+  async function getEpisodes(seriesId) {
+    const key = String(seriesId || "");
+    if (!key) return [];
+    const catalog = await loadCatalog();
+    const series = catalog.series.find((item) => String(item.id) === key || String(item.slug) === key);
+    if (series && series.episodes.length) return series.episodes;
+    if (!isSupabaseConfigured()) return [];
+    return supabaseRequest(config.tables.episodes, {
+      series_id: `eq.${key}`,
+      order: "season.asc,episode.asc"
+    });
+  }
+
+  function getMirrors(type, item) {
+    const source = item || {};
+    return config.mirrors
+      .filter((mirror) => mirror.type === type)
+      .map((mirror) => Object.assign({}, mirror, { url: String(source[mirror.field] || "") }));
+  }
+
+  function getContinueWatching() {
+    const value = readStorage(config.continueWatchingKey, []);
+    return Array.isArray(value) ? value : [];
+  }
+
+  function saveContinueWatching(entry) {
+    if (!entry || !entry.id) return getContinueWatching();
+    const list = getContinueWatching().filter((item) => {
+      return !(String(item.id) === String(entry.id) && item.type === entry.type);
+    });
+    list.unshift(Object.assign({}, entry, { updatedAt: Date.now() }));
+    const trimmed = list.slice(0, 30);
+    writeStorage(config.continueWatchingKey, trimmed);
+    return trimmed;
+  }
+
+  function removeContinueWatching(id, type) {
+    const list = getContinueWatching().filter((item) => {
+      return !(String(item.id) === String(id) && item.type === type);
+    });
+    writeStorage(config.continueWatchingKey, list);
+    return list;
+  }
+
+  function clearContinueWatching() {
+    writeStorage(config.continueWatchingKey, []);
+  }
+
+  window.CamaflixAPI = Object.freeze({
+    loadCatalog,
+    getTitle,
+    getEpisodes,
+    getMirrors,
+    getContinueWatching,
+    saveContinueWatching,
+    saveProgress: saveContinueWatching,
+    removeContinueWatching,
+    clearContinueWatching,
+    isSupabaseConfigured,
+    normalizeCatalog
+  });
+})();
