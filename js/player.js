@@ -61,9 +61,8 @@
     }
 
     function siteBase() {
-      const configured = config && config.siteUrl ? config.siteUrl : "";
-      if (configured && !configured.includes(".example")) return configured.replace(/\/$/, "");
-      return window.location.origin;
+      const configured = config && (config.SITE_URL || config.siteUrl) ? (config.SITE_URL || config.siteUrl) : "";
+      return configured ? String(configured).replace(/\/+$/, "") : window.location.origin;
     }
 
     function absoluteUrl(value) {
@@ -76,10 +75,8 @@
     }
 
     function pageUrl(item) {
-      const url = new URL("watch.html", `${siteBase()}/`);
-      url.searchParams.set("id", item.slug || item.id);
-      url.searchParams.set("type", item.type);
-      return url.toString();
+      const type = item.type === "series" ? "series" : "movie";
+      return `${siteBase()}/watch.html?type=${encodeURIComponent(type)}&id=${encodeURIComponent(item.slug || item.id)}`;
     }
 
     function setStatus(message) {
@@ -111,29 +108,36 @@
       }
     }
 
+    function setMetaContent(selector, content) {
+      const element = document.querySelector(selector);
+      if (element) element.content = content;
+    }
+
     function setSEO(item, mediaUrl) {
       const genres = Array.isArray(item.genre) ? item.genre : String(item.genre || "").split(",").map((genre) => genre.trim()).filter(Boolean);
       const genreText = genres.length ? genres.join(", ") : "Agasobanuye";
       const country = item.country || "Rwanda";
       const year = item.year || "N/A";
       const description = `${item.title} (${year}) — ${genreText} — ${country}. ${item.description || "Watch Kinyarwanda Agasobanuye on Camaflix Films."}`;
+      const rawPoster = item.poster_url || item.poster || item.backdrop;
+      const resolvedPoster = window.CamaflixResolvePoster ? window.CamaflixResolvePoster(rawPoster) : rawPoster;
+      const poster = absoluteUrl(resolvedPoster);
+      const socialThumb = window.CamaflixSocialThumb ? window.CamaflixSocialThumb(rawPoster) : poster;
       const url = pageUrl(item);
-      const poster = absoluteUrl(item.poster || item.backdrop);
-      document.title = `${item.title} | Camaflix Films`;
-      const metaDescription = document.querySelector('meta[name="description"]');
-      if (metaDescription) metaDescription.content = description;
+      const title = `${item.title} | Camaflix Films`;
+      document.title = title;
+      setMetaContent('meta[name="description"]', description);
       const canonical = document.querySelector("#canonical-link");
       if (canonical) canonical.href = url;
-      const ogType = document.querySelector("#og-type");
-      if (ogType) ogType.content = item.type === "movie" ? "video.movie" : "video.other";
-      const ogTitle = document.querySelector("#og-title");
-      if (ogTitle) ogTitle.content = `${item.title} | Camaflix Films`;
-      const ogDescription = document.querySelector("#og-description");
-      if (ogDescription) ogDescription.content = description;
-      const ogUrl = document.querySelector("#og-url");
-      if (ogUrl) ogUrl.content = url;
-      const ogImage = document.querySelector("#og-image");
-      if (ogImage) ogImage.content = poster;
+      setMetaContent('meta[property="og:type"]', item.type === "movie" ? "video.movie" : "video.other");
+      setMetaContent('meta[property="og:title"]', title);
+      setMetaContent('meta[property="og:description"]', description);
+      setMetaContent('meta[property="og:url"]', url);
+      setMetaContent('meta[property="og:image"]', socialThumb);
+      setMetaContent('meta[name="twitter:card"]', "summary_large_image");
+      setMetaContent('meta[name="twitter:title"]', title);
+      setMetaContent('meta[name="twitter:description"]', description);
+      setMetaContent('meta[name="twitter:image"]', socialThumb);
       if (elements.schema) {
         elements.schema.textContent = JSON.stringify({
           "@context": "https://schema.org",
@@ -150,6 +154,16 @@
           publisher: { "@type": "Organization", name: "Camaflix Films" }
         });
       }
+      updateBreadcrumb(item);
+    }
+
+    function updateBreadcrumb(item) {
+      if (!window.CamaflixNav || typeof window.CamaflixNav.setBreadcrumb !== "function") return;
+      window.CamaflixNav.setBreadcrumb([
+        { label: "Home", href: "index.html" },
+        { label: item.type === "series" ? "Series" : "Movies", href: item.type === "series" ? "series.html" : "movies.html" },
+        { label: item.title, href: pageUrl(item), current: true }
+      ]);
     }
 
     function renderInfo(item) {
@@ -475,8 +489,10 @@
     }
 
     function relatedCard(item) {
-      const href = `watch.html?id=${encodeURIComponent(item.slug || item.id)}&type=${item.type}`;
-      const poster = absoluteUrl(item.poster || item.backdrop);
+      const href = `watch.html?type=${encodeURIComponent(item.type)}&id=${encodeURIComponent(item.slug || item.id)}`;
+      const rawPoster = item.poster_url || item.poster || item.backdrop;
+      const resolvedPoster = window.CamaflixResolvePoster ? window.CamaflixResolvePoster(rawPoster) : rawPoster;
+      const poster = absoluteUrl(resolvedPoster);
       const image = poster
         ? `<img src="${escapeHTML(poster)}" alt="${escapeHTML(item.title)}" loading="lazy" decoding="async">`
         : `<span class="poster-fallback"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><use href="#icon-film"></use></svg><span>${escapeHTML(item.title)}</span></span>`;

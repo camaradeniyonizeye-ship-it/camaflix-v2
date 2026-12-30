@@ -51,11 +51,13 @@
 
     function watchHref(item) {
       const identifier = item.slug || item.id;
-      return `watch.html?id=${encodeURIComponent(identifier)}&type=${item.type === "series" ? "series" : "movie"}`;
+      return `watch.html?type=${item.type === "series" ? "series" : "movie"}&id=${encodeURIComponent(identifier)}`;
     }
 
     function posterMarkup(item, fallbackIcon) {
-      const url = safeUrl(item.poster || item.backdrop);
+      const rawPoster = item.poster_url || item.poster || item.backdrop;
+      const resolvedPoster = window.CamaflixResolvePoster ? window.CamaflixResolvePoster(rawPoster) : rawPoster;
+      const url = safeUrl(resolvedPoster);
       const title = escapeHTML(item.title || item.name || "Camaflix Films");
       if (url) return `<img src="${escapeHTML(url)}" alt="${title}" loading="lazy" decoding="async">`;
       return `<span class="poster-fallback">${icon(fallbackIcon || "film")}<span>${title}</span></span>`;
@@ -353,7 +355,7 @@
         const matchesType = !state.type || item.type === state.type;
         return matchesQuery && matchesGenre && matchesType;
       });
-      if (elements.catalogCount) elements.catalogCount.textContent = `${filtered.length} byerekewe`;
+      if (elements.catalogCount) elements.catalogCount.textContent = `${filtered.length} titles`;
       elements.catalogGrid.innerHTML = filtered.length
         ? filtered.map((item) => titleCard(item)).join("")
         : '<p class="empty-state">No matching titles found. Try another search.</p>';

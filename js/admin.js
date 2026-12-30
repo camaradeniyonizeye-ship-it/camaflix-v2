@@ -19,6 +19,8 @@
       year: document.querySelector("#admin-year"),
       description: document.querySelector("#admin-description"),
       poster: document.querySelector("#admin-poster"),
+      posterFile: document.querySelector("#admin-poster-file"),
+      posterStatus: document.querySelector("#admin-poster-upload-status"),
       backdrop: document.querySelector("#admin-backdrop"),
       genre: document.querySelector("#admin-genre"),
       country: document.querySelector("#admin-country"),
@@ -40,6 +42,8 @@
     let currentUser = null;
     let currentEntity = "movies";
     let records = [];
+    let pendingPoster = null;
+    let posterConversion = 0;
 
     function isConfigured() {
       const url = config.supabase.url || "";
@@ -57,6 +61,174 @@
       if (!elements.status) return;
       elements.status.textContent = message;
       elements.status.classList.toggle("admin-status-error", Boolean(isError));
+    }
+
+    function formatBytes(value) {
+      const bytes = Number(value) || 0;
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function setPosterStatus(message, isError) {
+      if (!elements.posterStatus) return;
+      elements.posterStatus.textContent = message || "";
+      elements.posterStatus.classList.toggle("admin-status-error", Boolean(isError));
+    }
+
+    function resetPendingPoster() {
+      posterConversion += 1;
+      pendingPoster = null;
+      if (elements.posterFile) elements.posterFile.value = "";
+      setPosterStatus("", false);
+    }
+
+    function loadImage(file) {
+      return new Promise((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(file);
+        const image = new Image();
+        image.onload = () => {
+          URL.revokeObjectURL(objectUrl);
+          resolve(image);
+        };
+        image.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error("The selected poster could not be read."));
+        };
+        image.src = objectUrl;
+      });
+    }
+
+    function drawCropped(image, width, height) {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Poster conversion is not supported by this browser.");
+      const targetRatio = width / height;
+      const imageRatio = image.width / image.height;
+      let sourceX = 0;
+      let sourceY = 0;
+      let sourceWidth = image.width;
+      let sourceHeight = image.height;
+      if (imageRatio > targetRatio) {
+        sourceWidth = image.height * targetRatio;
+        sourceX = (image.width - sourceWidth) / 2;
+      } else {
+        sourceHeight = image.width / targetRatio;
+        sourceY = (image.height - sourceHeight) / 2;
+      }
+      context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, width, height);
+      return canvas;
+    }
+
+    function canvasBlob(canvas, type, quality) {
+      return new Promise((resolve) => {
+        try {
+          canvas.toBlob((blob) => resolve(blob && blob.type === type ? blob : null), type, quality);
+        } catch (error) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function convertPoster(file) {
+      const image = await loadImage(file);
+      const requestedWidth = Math.max(2, Math.min(Number(config.POSTER_TARGET_WIDTH) || 500, image.width));
+      const targetWidth = Math.max(2, Math.floor(requestedWidth / 2) * 2);
+      const targetHeight = targetWidth * 3 / 2;
+      const posterCanvas = drawCropped(image, targetWidth, targetHeight);
+      const quality = Number(config.POSTER_AVIF_QUALITY) || 0.78;
+      let posterBlob = await canvasBlob(posterCanvas, "image/avif", quality);
+      let posterExtension = "avif";
+      let posterType = "image/avif";
+      if (!posterBlob) {
+        posterBlob = await canvasBlob(posterCanvas, "image/webp", quality);
+        posterExtension = "webp";
+        posterType = "image/webp";
+      }
+      if (!posterBlob) {
+        posterBlob = await canvasBlob(posterCanvas, "image/jpeg", 0.82);
+        posterExtension = "jpg";
+        posterType = "image/jpeg";
+      }
+      if (!posterBlob) throw new Error("This browser could not convert the selected poster.");
+      const socialCanvas = drawCropped(image, 1200, 630);
+      const socialBlob = await canvasBlob(socialCanvas, "image/jpeg", 0.82);
+      if (!socialBlob) throw new Error("This browser could not create the social thumbnail.");
+      return { file, posterBlob, posterType, posterExtension, socialBlob, socialType: "image/jpeg" };
+    }
+
+    async function handlePosterFile(event) {
+      const file = event.target.files && event.target.files[0];
+      const conversion = ++posterConversion;
+      pendingPoster = null;
+      if (!file) {
+        setPosterStatus("", false);
+        return;
+      }
+      if (file.type && !file.type.startsWith("image/")) {
+        setPosterStatus("Choose an image file for the poster.", true);
+        return;
+      }
+      setPosterStatus("Processing poster and social thumbnail...", false);
+      try {
+        const converted = await convertPoster(file);
+        if (conversion !== posterConversion) return;
+        pendingPoster = converted;
+        const format = converted.posterType === "image/avif" ? "AVIF" : converted.posterType === "image/webp" ? "WebP" : "JPG";
+        setPosterStatus(`Original ${formatBytes(file.size)} → ${format} ${formatBytes(converted.posterBlob.size)} + social JPG ${formatBytes(converted.socialBlob.size)}`, false);
+      } catch (error) {
+        if (conversion !== posterConversion) return;
+        setPosterStatus(error.message, true);
+      }
+    }
+
+    function storagePath(path) {
+      return path.split("/").map((segment) => encodeURIComponent(segment)).join("/");
+    }
+
+    async function uploadStorageObject(path, blob) {
+      const base = config.supabase.url.replace(/\/+$/, "");
+      const bucket = encodeURIComponent(config.POSTER_BUCKET);
+      const response = await window.fetch(`${base}/storage/v1/object/${bucket}/${storagePath(path)}`, {
+        method: "POST",
+        headers: {
+          apikey: config.supabase.anonKey,
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": blob.type,
+          "x-upsert": "true"
+        },
+        body: blob
+      });
+      await parseResponse(response);
+    }
+
+    async function uploadPendingPoster() {
+      if (!pendingPoster) return;
+      const bucket = String(config.POSTER_BUCKET || "");
+      if (!isConfigured() || !bucket || bucket.includes("YOUR_")) {
+        throw new Error("Configure Supabase and POSTER_BUCKET before uploading a poster.");
+      }
+      const identifier = window.crypto && typeof window.crypto.randomUUID === "function"
+        ? window.crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const owner = currentUser && currentUser.id ? currentUser.id : "owner";
+      const slug = String(elements.slug.value || elements.title.value || "poster")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || "poster";
+      const basePath = `${owner}/${slug}-${identifier}`;
+      const posterPath = `${basePath}.${pendingPoster.posterExtension}`;
+      const socialPath = pendingPoster.posterExtension === "jpg" ? `${basePath}-social.jpg` : `${basePath}.jpg`;
+      setStatus("Uploading poster and social thumbnail...", false);
+      await uploadStorageObject(socialPath, pendingPoster.socialBlob);
+      await uploadStorageObject(posterPath, pendingPoster.posterBlob);
+      const base = config.supabase.url.replace(/\/+$/, "");
+      const publicUrl = `${base}/storage/v1/object/public/${encodeURIComponent(bucket)}/${storagePath(posterPath)}`;
+      elements.poster.value = publicUrl;
+      setPosterStatus(`Uploaded ${formatBytes(pendingPoster.posterBlob.size)} poster and ${formatBytes(pendingPoster.socialBlob.size)} social thumbnail.`, false);
+      pendingPoster = null;
     }
 
     function clearSession() {
@@ -159,7 +331,7 @@
 
     function toggleEntityFields() {
       const isEpisode = currentEntity === "episodes";
-      const movieOnly = [elements.slug, elements.year, elements.description, elements.poster, elements.backdrop, elements.genre, elements.country, elements.interpreter];
+      const movieOnly = [elements.slug, elements.year, elements.description, elements.poster, elements.posterFile, elements.backdrop, elements.genre, elements.country, elements.interpreter];
       const episodeOnly = [elements.seriesId, elements.season, elements.episode];
       movieOnly.forEach((input) => {
         const field = input.closest(".field");
@@ -200,6 +372,7 @@
 
     function fillForm(record) {
       elements.form.reset();
+      resetPendingPoster();
       elements.id.value = record ? record.id : "";
       elements.title.value = record && record.title ? record.title : "";
       elements.slug.value = record && record.slug ? record.slug : "";
@@ -258,6 +431,7 @@
       const id = elements.id.value;
       setStatus("Saving record...", false);
       try {
+        if (pendingPoster && currentEntity !== "episodes") await uploadPendingPoster();
         await restRequest(config.tables[currentEntity], id ? { id: `eq.${id}` } : {}, {
           method: id ? "PATCH" : "POST",
           body: JSON.stringify(payloadFromForm()),
@@ -281,6 +455,7 @@
 
     elements.loginForm.addEventListener("submit", signIn);
     elements.form.addEventListener("submit", saveRecord);
+    elements.posterFile.addEventListener("change", handlePosterFile);
     elements.record.addEventListener("change", () => {
       const record = records.find((item) => String(item.id) === elements.record.value);
       fillForm(record || null);

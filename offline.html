@@ -11,6 +11,11 @@
   <meta property="og:title" content="Offline | Camaflix Films">
   <meta property="og:description" content="Reconnect to Camaflix Films.">
   <meta property="og:url" content="https://camaflixfilms.example/offline.html">
+  <meta property="og:image" content="https://camaflixfilms.example/assets/social-card.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Offline | Camaflix Films">
+  <meta name="twitter:description" content="Reconnect to Camaflix Films.">
+  <meta name="twitter:image" content="https://camaflixfilms.example/assets/social-card.jpg">
   <meta name="theme-color" content="#08090d">
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="css/style.css">
@@ -22,12 +27,33 @@
     "url": "https://camaflixfilms.example/offline.html"
   }
   </script>
+  <script type="application/ld+json" id="breadcrumb-schema">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Home",
+      "item": "https://camaflixfilms.example/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Offline",
+      "item": "https://camaflixfilms.example/offline.html"
+    }
+  ]
+}
+  </script>
   <script src="js/config.js" defer></script>
   <script src="js/nav.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
   <div id="site-nav"></div>
+  <div id="breadcrumb" class="breadcrumb-container"></div>
   <main id="main-content" class="container page-main">
     <section class="info-card offline-card">
       <svg class="icon offline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-tv"></use></svg>

@@ -1596,3 +1596,70 @@ body.tv-mode .poster-card:focus-visible {
 .about-social-links {
   margin-top: 12px;
 }
+
+.breadcrumb-container {
+  width: min(calc(100% - 32px), var(--container));
+  margin: 12px auto 0;
+}
+
+.breadcrumb ol {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  white-space: nowrap;
+}
+
+.breadcrumb li {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.breadcrumb li:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.breadcrumb a,
+.breadcrumb span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.breadcrumb a:hover {
+  color: var(--gold);
+}
+
+.breadcrumb-chevron {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  color: var(--gold);
+}
+
+@media (min-width: 768px) {
+  .breadcrumb-container {
+    width: min(calc(100% - 48px), var(--container));
+  }
+}
+
+.poster-upload-status {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.poster-upload-status.admin-status-error {
+  color: #f87171;
+}

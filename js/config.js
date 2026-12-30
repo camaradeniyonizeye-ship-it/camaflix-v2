@@ -1,7 +1,14 @@
 (function () {
+  const siteUrl = "https://camaflixfilms.example";
   const config = {
-    siteUrl: "https://camaflixfilms.example",
+    SITE_URL: siteUrl,
+    siteUrl,
     MEDIA_CDN_URL: "",
+    POSTER_SUBDOMAIN_URL: "",
+    POSTER_TARGET_WIDTH: 500,
+    POSTER_AVIF_QUALITY: 0.78,
+    POSTER_BUCKET: "YOUR_POSTER_BUCKET",
+    DEFAULT_SOCIAL_IMAGE: `${siteUrl}/assets/social-card.jpg`,
     SOCIAL_LINKS: {
       youtube: "https://www.youtube.com/@camaflixfilms",
       tiktok: "https://www.tiktok.com/@camaflixfilms",
@@ -37,6 +44,38 @@
     dataSaverKey: "camaflix.data-saver",
     theaterModeKey: "camaflix.theater-mode",
     tvModeKey: "camaflix.tv-mode"
+  };
+
+  function absoluteUrl(url) {
+    const configured = config.SITE_URL || config.siteUrl || window.location.origin;
+    const base = `${String(configured).replace(/\/+$/, "")}/`;
+    try {
+      return new URL(url, base).toString();
+    } catch (error) {
+      return "";
+    }
+  }
+
+  window.CamaflixResolvePoster = function (url) {
+    const raw = String(url || "").trim();
+    if (!raw) return "";
+    if (/^https?:\/\//i.test(raw)) return raw;
+    if (raw.startsWith("//")) return `https:${raw}`;
+    const subdomain = String(config.POSTER_SUBDOMAIN_URL || "").replace(/\/+$/, "");
+    if (!subdomain) return raw;
+    return `${subdomain}/${raw.replace(/^\/+/, "")}`;
+  };
+
+  window.CamaflixSocialThumb = function (posterUrl) {
+    const fallback = config.DEFAULT_SOCIAL_IMAGE;
+    const resolved = window.CamaflixResolvePoster(posterUrl);
+    if (!resolved) return fallback;
+    const clean = resolved.split("?")[0].toLowerCase();
+    if (clean.endsWith(".avif")) {
+      return absoluteUrl(resolved.replace(/\.avif(?=\?|$)/i, ".jpg")) || fallback;
+    }
+    if (/\.(jpg|jpeg|webp)$/.test(clean)) return absoluteUrl(resolved) || fallback;
+    return fallback;
   };
 
   window.CAMAFLIX_CONFIG = Object.freeze(config);

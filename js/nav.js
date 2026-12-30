@@ -9,6 +9,7 @@
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
     play: '<path d="m8 5 11 7-11 7Z" fill="currentColor" stroke="none"/>',
     arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    chevron: '<path d="m9 18 6-6-6-6"/>',
     bookmark: '<path d="M6 3h12v18l-6-4-6 4Z"/>',
     download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
     whatsapp: '<path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8 8c0 4 3 7 7 7l1-2-3-1-1 1c-1.5-.5-2.5-1.5-3-3l1-1-1-3Z"/>',
@@ -24,6 +25,13 @@
   function icon(name, className) {
     const extra = className ? ` ${className}` : "";
     return `<svg class="icon${extra}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-${name}"></use></svg>`;
+  }
+
+  function escapeHTML(value) {
+    return String(value === undefined || value === null ? "" : value).replace(/[&<>"']/g, (character) => {
+      const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+      return entities[character];
+    });
   }
 
   function socialLinksMarkup() {
@@ -139,7 +147,7 @@
               </ul>
             </div>
             <div class="footer-column">
-              <h2>Amategeko</h2>
+              <h2>Legal</h2>
               <ul class="footer-links">
                 <li><a href="privacy.html">Privacy Policy</a></li>
                 <li><a href="terms.html">Terms &amp; Conditions</a></li>
@@ -163,6 +171,74 @@
     return file.replace(/\.html$/, "");
   }
 
+  function absoluteUrl(value) {
+    try {
+      return new URL(value, window.location.href).toString();
+    } catch (error) {
+      return String(value || "");
+    }
+  }
+
+  function defaultBreadcrumbTrail() {
+    const page = currentPage();
+    const labels = {
+      movies: "Movies",
+      series: "Series",
+      watch: "Watch Now",
+      about: "About",
+      vip: "VIP Membership",
+      refer: "Refer & Earn",
+      privacy: "Privacy Policy",
+      terms: "Terms & Conditions",
+      dmca: "Copyright / DMCA",
+      admin: "Owner Portal",
+      offline: "Offline"
+    };
+    if (page === "index") return [{ label: "Home", href: "index.html", current: true }];
+    return [
+      { label: "Home", href: "index.html" },
+      { label: labels[page] || "Page", href: `${page}.html`, current: true }
+    ];
+  }
+
+  function breadcrumbMarkup(items) {
+    if (!items || !items.length) return "";
+    return `<nav class="breadcrumb" aria-label="Breadcrumb"><ol>${items.map((item, index) => `<li>${index > 0 ? icon("chevron", "breadcrumb-chevron") : ""}${item.current ? `<span>${escapeHTML(item.label)}</span>` : `<a href="${escapeHTML(item.href)}">${escapeHTML(item.label)}</a>`}</li>`).join("")}</ol></nav>`;
+  }
+
+  function setBreadcrumb(items) {
+    const trail = items || defaultBreadcrumbTrail();
+    const container = document.querySelector("#breadcrumb");
+    if (container) container.innerHTML = breadcrumbMarkup(trail);
+    let schema = document.querySelector("#breadcrumb-schema");
+    if (!schema) {
+      schema = document.createElement("script");
+      schema.type = "application/ld+json";
+      schema.id = "breadcrumb-schema";
+      document.head.appendChild(schema);
+    }
+    schema.textContent = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: trail.map((item, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        name: item.label,
+        item: absoluteUrl(item.href || window.location.href)
+      }))
+    });
+  }
+
+  function syncCanonicals() {
+    const base = String(config.SITE_URL || config.siteUrl || "").replace(/\/+$/, "");
+    if (!base) return;
+    const file = window.location.pathname.split("/").pop();
+    const canonical = file && file !== "index.html" ? `${base}/${file}` : `${base}/`;
+    document.querySelectorAll('link[rel="canonical"]').forEach((link) => {
+      link.href = canonical;
+    });
+  }
+
   function markCurrentPage() {
     const page = currentPage();
     document.querySelectorAll("[data-page]").forEach((link) => {
@@ -177,6 +253,8 @@
     document.body.insertAdjacentHTML("afterbegin", spriteMarkup());
     document.body.insertAdjacentHTML("beforeend", searchModalMarkup() + bottomNavMarkup() + footerMarkup());
     markCurrentPage();
+    setBreadcrumb(defaultBreadcrumbTrail());
+    syncCanonicals();
 
     const aboutSocialLinks = document.querySelector("#about-social-links");
     if (aboutSocialLinks) aboutSocialLinks.innerHTML = socialLinksMarkup();
@@ -405,7 +483,7 @@
     setTVMode(savedTVMode);
   }
 
-  window.CamaflixNav = Object.freeze({ icon, socialLinksMarkup, openSearch: () => {
+  window.CamaflixNav = Object.freeze({ icon, socialLinksMarkup, setBreadcrumb, openSearch: () => {
     const trigger = document.querySelector('[data-action="search"]');
     if (trigger) trigger.click();
   } });

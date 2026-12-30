@@ -6,6 +6,16 @@ const staticOnly = process.argv.includes("--static-only");
 const siteUrl = (process.env.SITE_URL || "https://camaflixfilms.example").replace(/\/+$/, "");
 const supabaseUrl = process.env.SUPABASE_URL || "";
 const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || "";
+const posterSubdomainUrl = (process.env.POSTER_SUBDOMAIN_URL || "").replace(/\/+$/, "");
+
+function resolvePoster(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (raw.startsWith("//")) return `https:${raw}`;
+  if (!posterSubdomainUrl) return raw;
+  return `${posterSubdomainUrl}/${raw.replace(/^\/+/, "")}`;
+}
 
 function slugify(value, fallback) {
   const slug = String(value || "")
@@ -32,8 +42,8 @@ function normalizeTitle(row, type) {
     slug: String(row.slug || slugify(row.title || row.name, row.id)),
     title: String(row.title || row.name || "Untitled"),
     description: String(row.description || row.overview || ""),
-    poster: String(row.poster || row.poster_url || row.image || ""),
-    backdrop: String(row.backdrop || row.backdrop_url || row.poster || row.poster_url || ""),
+    poster: resolvePoster(row.poster || row.poster_url || row.image || ""),
+    backdrop: resolvePoster(row.backdrop || row.backdrop_url || row.poster || row.poster_url || ""),
     year: String(row.year || (releaseDate ? String(releaseDate).slice(0, 4) : "")),
     genre: normalizeGenres(row.genre || row.genres),
     country: String(row.country || ""),
@@ -99,7 +109,7 @@ function deriveInterpreterGroups(titles) {
         movieCount: 0,
         seriesCount: 0,
         titles: [],
-        poster: String(item.dubber_poster || item.interpreter_poster || "")
+        poster: resolvePoster(item.dubber_poster || item.interpreter_poster || "")
       });
     }
     const group = groups.get(key);
@@ -108,7 +118,7 @@ function deriveInterpreterGroups(titles) {
     if (item.type === "movie") group.movieCount += 1;
     else group.seriesCount += 1;
     if (!group.poster && (item.dubber_poster || item.interpreter_poster)) {
-      group.poster = String(item.dubber_poster || item.interpreter_poster);
+      group.poster = resolvePoster(item.dubber_poster || item.interpreter_poster);
     }
   });
   return Array.from(groups.values()).sort((a, b) => a.name.localeCompare(b.name));
@@ -189,8 +199,8 @@ async function main() {
   const entries = staticPages.map(([file, route]) => sitemapEntry(`${siteUrl}${route}`, today));
   titles.forEach((item) => {
     const url = new URL("watch.html", `${siteUrl}/`);
-    url.searchParams.set("id", item.slug || item.id);
     url.searchParams.set("type", item.type);
+    url.searchParams.set("id", item.slug || item.id);
     const lastmod = String(item.updated_at || item.created_at || today).slice(0, 10);
     entries.push(sitemapEntry(url.toString(), lastmod));
   });

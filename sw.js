@@ -1,5 +1,5 @@
-const SHELL_CACHE = "camaflix-shell-v1";
-const RUNTIME_CACHE = "camaflix-runtime-v1";
+const SHELL_CACHE = "camaflix-shell-v2";
+const RUNTIME_CACHE = "camaflix-runtime-v2";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -22,7 +22,8 @@ const APP_SHELL = [
   "./js/player.js",
   "./js/stream-router.js",
   "./js/admin.js",
-  "./manifest.json"
+  "./manifest.json",
+  "./assets/social-card.jpg"
 ];
 
 self.addEventListener("install", (event) => {

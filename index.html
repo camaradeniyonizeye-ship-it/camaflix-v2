@@ -12,6 +12,11 @@
   <meta property="og:title" content="Camaflix Films | Agasobanuye Movies & Series">
   <meta property="og:description" content="Agasobanuye movies and series in Kinyarwanda, all in one clean catalog.">
   <meta property="og:url" content="https://camaflixfilms.example/">
+  <meta property="og:image" content="https://camaflixfilms.example/assets/social-card.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Camaflix Films | Agasobanuye Movies &amp; Series">
+  <meta name="twitter:description" content="Agasobanuye movies and series in Kinyarwanda, all in one clean catalog.">
+  <meta name="twitter:image" content="https://camaflixfilms.example/assets/social-card.jpg">
   <meta name="theme-color" content="#08090d">
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="css/style.css">
@@ -55,6 +60,20 @@
     }
   }
   </script>
+  <script type="application/ld+json" id="breadcrumb-schema">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Home",
+      "item": "https://camaflixfilms.example/"
+    }
+  ]
+}
+  </script>
   <script src="js/config.js" defer></script>
   <script src="js/nav.js" defer></script>
   <script src="js/api.js" defer></script>
@@ -63,6 +82,7 @@
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
   <div id="site-nav"></div>
+  <div id="breadcrumb" class="breadcrumb-container"></div>
   <main id="main-content">
     <noscript>
       <p class="empty-state container">JavaScript is required to browse the Camaflix catalog.</p>

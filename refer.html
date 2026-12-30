@@ -12,6 +12,11 @@
   <meta property="og:title" content="Refer &amp; Earn | Camaflix Films">
   <meta property="og:description" content="Generate a referral link for Camaflix Films.">
   <meta property="og:url" content="https://camaflixfilms.example/refer.html">
+  <meta property="og:image" content="https://camaflixfilms.example/assets/social-card.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Refer &amp; Earn | Camaflix Films">
+  <meta name="twitter:description" content="Generate a referral link for Camaflix Films.">
+  <meta name="twitter:image" content="https://camaflixfilms.example/assets/social-card.jpg">
   <meta name="theme-color" content="#08090d">
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="css/style.css">
@@ -25,12 +30,33 @@
     "isPartOf": { "@type": "WebSite", "name": "Camaflix Films", "url": "https://camaflixfilms.example/" }
   }
   </script>
+  <script type="application/ld+json" id="breadcrumb-schema">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Home",
+      "item": "https://camaflixfilms.example/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Refer & Earn",
+      "item": "https://camaflixfilms.example/refer.html"
+    }
+  ]
+}
+  </script>
   <script src="js/config.js" defer></script>
   <script src="js/nav.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
   <div id="site-nav"></div>
+  <div id="breadcrumb" class="breadcrumb-container"></div>
   <main id="main-content" class="container page-main">
     <header class="page-hero">
       <p class="hero-kicker">Camaflix Films</p>

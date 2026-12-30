@@ -23,6 +23,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           SITE_URL: ${{ vars.SITE_URL }}
+          POSTER_SUBDOMAIN_URL: ${{ vars.POSTER_SUBDOMAIN_URL }}
         run: node scripts/build-seo.js
       - name: Commit generated files
         run: |
