@@ -16,6 +16,7 @@
     youtube: '<path d="M22 12s0-3.8-.5-5.6c-.3-1-1-1.7-2-2C18.7 4 12 4 12 4s-6.7 0-8.5.4c-1 .3-1.7 1-2 2C1 8.2 1 12 1 12s0 3.8.5 5.6c.3 1 1 1.7 2 2 1.8.4 8.5.4 8.5.4s6.7 0 8.5-.4c1-.3 1.7-1 2-2 .5-1.8.5-5.6.5-5.6z"/><path d="m9.8 15.5v-7l6 3.5z" fill="currentColor" stroke="none"/>',
     tiktok: '<path d="M16.6 3c.4 2.1 1.8 3.6 3.9 3.8v3c-1.5.1-2.9-.4-3.9-1.2v6.6c0 3.7-2.6 6.3-6.1 6.3-3.4 0-6-2.5-6-5.9 0-3.3 2.6-5.9 6-5.9.3 0 .7 0 1 .1v3.1c-.3-.1-.7-.2-1-.2-1.6 0-2.9 1.3-2.9 2.9s1.3 2.9 2.9 2.9c1.7 0 3.1-1.3 3.1-3.4V3h3z"/>',
     instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>',
+    facebook: '<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>',
     telegram: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
     phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.8a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.4-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.8.7a2 2 0 0 1 1.7 2z"/>'
   };
@@ -31,6 +32,7 @@
       { key: "youtube", label: "YouTube", icon: "youtube" },
       { key: "tiktok", label: "TikTok", icon: "tiktok" },
       { key: "instagram", label: "Instagram", icon: "instagram" },
+      { key: "facebook", label: "Facebook", icon: "facebook" },
       { key: "whatsappChannel", label: "WhatsApp Channel", icon: "whatsapp" },
       { key: "whatsapp", label: "WhatsApp Direct", icon: "whatsapp" },
       { key: "telegram", label: "Telegram", icon: "telegram" },

@@ -6,6 +6,7 @@
       youtube: "https://www.youtube.com/@camaflixfilms",
       tiktok: "https://www.tiktok.com/@camaflixfilms",
       instagram: "https://www.instagram.com/camaflixfilms",
+      facebook: "https://www.facebook.com/profile.php?id=61597932929253",
       whatsappChannel: "https://whatsapp.com/channel/0029Vb9BtmLHQbS4UHSUlu0b",
       whatsapp: "https://wa.me/250798373539",
       telegram: "https://t.me/camaflixmovie",
