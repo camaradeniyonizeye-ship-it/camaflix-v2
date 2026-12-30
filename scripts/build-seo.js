@@ -7,6 +7,7 @@ const siteUrl = (process.env.SITE_URL || "https://camaflixfilms.example").replac
 const supabaseUrl = process.env.SUPABASE_URL || "";
 const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const posterSubdomainUrl = (process.env.POSTER_SUBDOMAIN_URL || "").replace(/\/+$/, "");
+const defaultSocialImage = `${siteUrl}/assets/social-card.jpg`;
 
 function resolvePoster(value) {
   const raw = String(value || "").trim();
@@ -15,6 +16,23 @@ function resolvePoster(value) {
   if (raw.startsWith("//")) return `https:${raw}`;
   if (!posterSubdomainUrl) return raw;
   return `${posterSubdomainUrl}/${raw.replace(/^\/+/, "")}`;
+}
+
+function absoluteUrl(value) {
+  try {
+    return new URL(value, `${siteUrl}/`).toString();
+  } catch (error) {
+    return "";
+  }
+}
+
+function socialThumb(value) {
+  const resolved = resolvePoster(value);
+  if (!resolved) return defaultSocialImage;
+  const clean = resolved.split(/[?#]/)[0].toLowerCase();
+  if (clean.endsWith(".avif")) return absoluteUrl(resolved.replace(/\.avif(?=[?#]|$)/i, "-og.jpg")) || defaultSocialImage;
+  if (clean.endsWith("-og.jpg")) return absoluteUrl(resolved) || defaultSocialImage;
+  return defaultSocialImage;
 }
 
 function slugify(value, fallback) {
@@ -27,6 +45,82 @@ function slugify(value, fallback) {
   return slug || String(fallback);
 }
 
+function htmlEscape(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[character]);
+}
+
+function titlePagePath(item) {
+  const directory = item.type === "series" ? "series" : "movies";
+  return `pages/${directory}/${slugify(item.slug || item.id, item.id)}.html`;
+}
+
+function titlePageUrl(item) {
+  return `${siteUrl}/${titlePagePath(item)}`;
+}
+
+function watchUrl(item) {
+  const url = new URL("watch.html", `${siteUrl}/`);
+  url.searchParams.set("type", item.type);
+  url.searchParams.set("id", item.slug || item.id);
+  return url.toString();
+}
+
+function renderTitlePage(item) {
+  const title = `${item.title} | Camaflix Films`;
+  const description = `${item.title} (${item.year || "N/A"}) — ${item.genre || "Agasobanuye"} — ${item.country || "Rwanda"}. ${item.description || "Watch Kinyarwanda Agasobanuye on Camaflix Films."}`;
+  const image = item.social_image || socialThumb(item.poster);
+  const pageUrl = titlePageUrl(item);
+  const schema = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    name: item.title,
+    description,
+    url: pageUrl,
+    thumbnailUrl: item.poster || image,
+    genre: item.genre,
+    country: item.country || "Rwanda",
+    datePublished: item.year ? `${item.year}-01-01` : undefined
+  }).replace(/</g, "\\u003c");
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${htmlEscape(title)}</title>
+  <meta name="description" content="${htmlEscape(description)}">
+  <link rel="canonical" href="${htmlEscape(pageUrl)}">
+  <meta property="og:type" content="${item.type === "series" ? "video.other" : "video.movie"}">
+  <meta property="og:site_name" content="Camaflix Films">
+  <meta property="og:title" content="${htmlEscape(title)}">
+  <meta property="og:description" content="${htmlEscape(description)}">
+  <meta property="og:url" content="${htmlEscape(pageUrl)}">
+  <meta property="og:image" content="${htmlEscape(image)}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="${htmlEscape(title)}">
+  <meta name="twitter:description" content="${htmlEscape(description)}">
+  <meta name="twitter:image" content="${htmlEscape(image)}">
+  <meta name="theme-color" content="#08090d">
+  <script type="application/ld+json">${schema}</script>
+</head>
+<body>
+  <main>
+    <h1>${htmlEscape(item.title)}</h1>
+    <p>${htmlEscape(description)}</p>
+    <p><a href="${htmlEscape(watchUrl(item))}">Watch Now</a></p>
+  </main>
+</body>
+</html>
+`;
+}
+
 function normalizeGenres(value) {
   if (Array.isArray(value)) return value.map((genre) => String(genre).trim()).filter(Boolean);
   if (typeof value === "string") return value.split(",").map((genre) => genre.trim()).filter(Boolean);
@@ -35,6 +129,7 @@ function normalizeGenres(value) {
 
 function normalizeTitle(row, type) {
   const releaseDate = row.release_date || row.releaseDate || "";
+  const rawPoster = row.poster || row.poster_url || row.image || "";
   return {
     ...row,
     id: String(row.id),
@@ -42,8 +137,9 @@ function normalizeTitle(row, type) {
     slug: String(row.slug || slugify(row.title || row.name, row.id)),
     title: String(row.title || row.name || "Untitled"),
     description: String(row.description || row.overview || ""),
-    poster: resolvePoster(row.poster || row.poster_url || row.image || ""),
-    backdrop: resolvePoster(row.backdrop || row.backdrop_url || row.poster || row.poster_url || ""),
+    poster: resolvePoster(rawPoster),
+    social_image: socialThumb(rawPoster),
+    backdrop: resolvePoster(row.backdrop || row.backdrop_url || rawPoster),
     year: String(row.year || (releaseDate ? String(releaseDate).slice(0, 4) : "")),
     genre: normalizeGenres(row.genre || row.genres),
     country: String(row.country || ""),
@@ -94,12 +190,18 @@ async function fetchTable(table) {
   return rows;
 }
 
-function deriveInterpreterGroups(titles) {
+function deriveInterpreterGroups(titles, dubberRows) {
   const groups = new Map();
+  const dubbersByName = new Map();
+  (Array.isArray(dubberRows) ? dubberRows : []).forEach((row) => {
+    const name = String(row.name || row.title || "").trim();
+    if (name) dubbersByName.set(name.toLowerCase(), row);
+  });
   titles.forEach((item) => {
     const name = item.interpreter.trim();
     if (!name) return;
     const key = name.toLowerCase();
+    const dubber = dubbersByName.get(key);
     if (!groups.has(key)) {
       groups.set(key, {
         id: key,
@@ -110,7 +212,7 @@ function deriveInterpreterGroups(titles) {
         movieCount: 0,
         seriesCount: 0,
         titles: [],
-        poster: resolvePoster(item.dubber_poster || item.interpreter_poster || "")
+        poster: resolvePoster((dubber && dubber.avatar_url) || item.dubber_poster || item.interpreter_poster || "")
       });
     }
     const group = groups.get(key);
@@ -118,8 +220,9 @@ function deriveInterpreterGroups(titles) {
     group.count += 1;
     if (item.type === "movie") group.movieCount += 1;
     else group.seriesCount += 1;
-    if (!group.poster && (item.dubber_poster || item.interpreter_poster)) {
-      group.poster = resolvePoster(item.dubber_poster || item.interpreter_poster);
+    if (!group.poster) {
+      const avatar = (dubber && dubber.avatar_url) || item.dubber_poster || item.interpreter_poster;
+      if (avatar) group.poster = resolvePoster(avatar);
     }
   });
   return Array.from(groups.values()).sort((a, b) => a.name.localeCompare(b.name));
@@ -147,12 +250,14 @@ async function main() {
   let movieRows = [];
   let seriesRows = [];
   let episodeRows = [];
+  let dubberRows = [];
   if (!staticOnly) {
     [movieRows, seriesRows, episodeRows] = await Promise.all([
       fetchTable("movies"),
       fetchTable("series"),
       fetchTable("episodes")
     ]);
+    dubberRows = await fetchTable("dubbers").catch(() => []);
   }
 
   const movies = movieRows.map((row) => normalizeTitle(row, "movie"));
@@ -165,7 +270,7 @@ async function main() {
     return item;
   });
   const titles = movies.concat(series);
-  const interpreters = deriveInterpreterGroups(titles);
+  const interpreters = deriveInterpreterGroups(titles, dubberRows);
   const catalog = {
     generatedAt: new Date().toISOString(),
     movies,
@@ -199,14 +304,23 @@ async function main() {
   ];
   const entries = staticPages.map(([file, route]) => sitemapEntry(`${siteUrl}${route}`, today));
   titles.forEach((item) => {
-    const url = new URL("watch.html", `${siteUrl}/`);
-    url.searchParams.set("type", item.type);
-    url.searchParams.set("id", item.slug || item.id);
     const lastmod = String(item.updated_at || item.created_at || today).slice(0, 10);
-    entries.push(sitemapEntry(url.toString(), lastmod));
+    entries.push(sitemapEntry(titlePageUrl(item), lastmod));
   });
   const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join("\n")}\n</urlset>\n`;
   const robots = `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`;
+
+  if (!staticOnly) {
+    await Promise.all([
+      fs.rm(path.join(root, "pages", "movies"), { recursive: true, force: true }),
+      fs.rm(path.join(root, "pages", "series"), { recursive: true, force: true })
+    ]);
+    for (const item of titles) {
+      const destination = path.join(root, titlePagePath(item));
+      await fs.mkdir(path.dirname(destination), { recursive: true });
+      await fs.writeFile(destination, renderTitlePage(item), "utf8");
+    }
+  }
 
   await fs.mkdir(path.join(root, "data"), { recursive: true });
   await fs.writeFile(path.join(root, "data", "catalog.json"), `${JSON.stringify(catalog, null, 2)}\n`, "utf8");

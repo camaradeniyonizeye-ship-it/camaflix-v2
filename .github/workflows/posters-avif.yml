@@ -1,0 +1,43 @@
+name: Convert posters and avatars to AVIF (CI)
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview conversions without uploading or writing (default true)"
+        type: boolean
+        default: true
+      limit:
+        description: "Max rows per table per round"
+        type: number
+        default: 150
+
+concurrency:
+  group: camaflix-v2-posters-avif
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install sharp
+        run: npm install --no-save --package-lock=false sharp@0.34.5
+      - name: Convert images to AVIF and social cards
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://kohvdhjxcvqihvyfgodw.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          ARGS="--dry"
+          if [ "${{ github.event.inputs.dry_run }}" = "false" ]; then ARGS=""; fi
+          if [ -n "${{ github.event.inputs.limit }}" ]; then ARGS="$ARGS --limit ${{ github.event.inputs.limit }}"; fi
+          node scripts/convert-posters-avif.mjs $ARGS

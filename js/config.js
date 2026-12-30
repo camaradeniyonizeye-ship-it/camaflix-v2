@@ -4,10 +4,10 @@
     SITE_URL: siteUrl,
     siteUrl,
     MEDIA_CDN_URL: "",
-    POSTER_SUBDOMAIN_URL: "",
-    POSTER_TARGET_WIDTH: 500,
+    POSTER_SUBDOMAIN_URL: "https://kohvdhjxcvqihvyfgodw.supabase.co",
+    POSTER_TARGET_WIDTH: 600,
     POSTER_AVIF_QUALITY: 0.78,
-    POSTER_BUCKET: "YOUR_POSTER_BUCKET",
+    POSTER_BUCKET: "posters bucket",
     DEFAULT_SOCIAL_IMAGE: `${siteUrl}/assets/social-card.jpg`,
     SOCIAL_LINKS: {
       youtube: "https://www.youtube.com/@camaflixfilms",
@@ -21,13 +21,14 @@
       phoneDisplay: "+250 798 373 539"
     },
     supabase: {
-      url: "https://YOUR-PROJECT-REF.supabase.co",
+      url: "https://kohvdhjxcvqihvyfgodw.supabase.co",
       anonKey: "YOUR_SUPABASE_ANON_KEY"
     },
     tables: {
       movies: "movies",
       series: "series",
       episodes: "episodes",
+      dubbers: "dubbers",
       profiles: "profiles",
       referrals: "referrals",
       COMMENTS: "comments"
@@ -73,11 +74,12 @@
     const fallback = config.DEFAULT_SOCIAL_IMAGE;
     const resolved = window.CamaflixResolvePoster(posterUrl);
     if (!resolved) return fallback;
-    const clean = resolved.split("?")[0].toLowerCase();
+    const clean = resolved.split(/[?#]/)[0].toLowerCase();
     if (clean.endsWith(".avif")) {
-      return absoluteUrl(resolved.replace(/\.avif(?=\?|$)/i, ".jpg")) || fallback;
+      const card = resolved.replace(/\.avif(?=[?#]|$)/i, "-og.jpg");
+      return absoluteUrl(card) || fallback;
     }
-    if (/\.(jpg|jpeg|webp)$/.test(clean)) return absoluteUrl(resolved) || fallback;
+    if (clean.endsWith("-og.jpg")) return absoluteUrl(resolved) || fallback;
     return fallback;
   };
 
