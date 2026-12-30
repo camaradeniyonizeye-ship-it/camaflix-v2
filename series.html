@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agasobanuye Series | Camaflix Films</title>
+  <meta name="description" content="Watch Agasobanuye series in Kinyarwanda on Camaflix Films. Filter by genre, year, and Umusobanuzi, and discover more episodes.">
+  <link rel="canonical" href="https://camaflixfilms.example/series.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Camaflix Films">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Agasobanuye Series | Camaflix Films">
+  <meta property="og:description" content="A catalog of Kinyarwanda series and episodes.">
+  <meta property="og:url" content="https://camaflixfilms.example/series.html">
+  <meta property="og:image" content="https://camaflixfilms.example/assets/social-card.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Agasobanuye Series | Camaflix Films">
+  <meta name="twitter:description" content="A catalog of Kinyarwanda series and episodes.">
+  <meta name="twitter:image" content="https://camaflixfilms.example/assets/social-card.jpg">
+  <meta name="theme-color" content="#08090d">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Agasobanuye Series",
+    "description": "A catalog of Kinyarwanda Agasobanuye series.",
+    "url": "https://camaflixfilms.example/series.html",
+    "isPartOf": { "@type": "WebSite", "name": "Camaflix Films", "url": "https://camaflixfilms.example/" }
+  }
+  </script>
+  <script type="application/ld+json" id="breadcrumb-schema">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Home",
+      "item": "https://camaflixfilms.example/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Series",
+      "item": "https://camaflixfilms.example/series.html"
+    }
+  ]
+}
+  </script>
+  <script src="js/config.js" defer></script>
+  <script src="js/nav.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/trailer.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body data-catalog-type="series">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <div id="site-nav"></div>
+  <div id="breadcrumb" class="breadcrumb-container"></div>
+  <main id="main-content" class="container page-main">
+    <header class="page-hero">
+      <p class="hero-kicker">Camaflix Films</p>
+      <h1>Series</h1>
+      <p>Search Agasobanuye series in Kinyarwanda and their episodes.</p>
+    </header>
+    <section class="content-section" id="catalog" aria-labelledby="catalog-heading">
+      <div class="section-heading">
+        <h2 id="catalog-heading">Series Catalog</h2>
+      </div>
+      <div class="catalog-controls catalog-controls-detailed" aria-label="Filter series">
+        <div class="field">
+          <label for="catalog-search">Search</label>
+          <input class="input" id="catalog-search" type="search" placeholder="Search by title or Umusobanuzi..." autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="genre-filter">Genre</label>
+          <select class="select" id="genre-filter"><option value="">All genres</option></select>
+        </div>
+        <div class="field">
+          <label for="year-filter">Year</label>
+          <select class="select" id="year-filter"><option value="">All years</option></select>
+        </div>
+        <div class="field">
+          <label for="interpreter-filter">Abasobanuzi</label>
+          <select class="select" id="interpreter-filter"><option value="">All Abasobanuzi</option></select>
+        </div>
+        <button class="button button-ghost" id="clear-filters" type="button">Reset</button>
+      </div>
+      <div class="catalog-toolbar">
+        <p class="catalog-count" id="catalog-count" aria-live="polite">Loading...</p>
+      </div>
+      <div class="catalog-grid" id="catalog-grid">
+        <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
+        <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
+      </div>
+      <div class="load-more-wrap">
+        <button class="button button-gold" id="load-more" type="button" hidden>Load More</button>
+      </div>
+    </section>
+    <div class="trailer-modal" id="trailer-modal" hidden>
+      <div class="trailer-backdrop" data-close-trailer></div>
+      <section class="trailer-dialog" role="dialog" aria-modal="true" aria-labelledby="trailer-title">
+        <div class="trailer-dialog-header">
+          <div>
+            <p class="hero-kicker">Trailer</p>
+            <h2 id="trailer-title">Watch Trailer</h2>
+          </div>
+          <button class="icon-button" id="close-trailer" type="button" aria-label="Close trailer" data-close-trailer>
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-close"></use></svg>
+          </button>
+        </div>
+        <div class="trailer-video-shell">
+          <video class="trailer-video" id="trailer-video" controls playsinline preload="metadata" hidden></video>
+          <iframe class="trailer-video" id="trailer-iframe" title="Trailer video" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen hidden></iframe>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
