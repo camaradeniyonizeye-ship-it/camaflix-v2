@@ -16,6 +16,7 @@
       heroDescription: document.querySelector("#hero-description"),
       heroWatch: document.querySelector("#hero-watch"),
       heroWatchLabel: document.querySelector("#hero-watch-label"),
+      heroTrailer: document.querySelector("#hero-trailer"),
       heroFan: document.querySelector("#hero-fan"),
       catalogSearch: document.querySelector("#catalog-search"),
       genreFilter: document.querySelector("#genre-filter"),
@@ -49,6 +50,12 @@
       return url;
     }
 
+    function trailerUrl(item) {
+      if (window.CamaflixTrailer) return window.CamaflixTrailer.itemUrl(item);
+      const source = item || {};
+      return String(source.trailer_url || source.trailerUrl || source.youtube_trailer_url || source.youtube_url || source.trailer || "").trim();
+    }
+
     function watchHref(item) {
       const identifier = item.slug || item.id;
       return `watch.html?type=${item.type === "series" ? "series" : "movie"}&id=${encodeURIComponent(identifier)}`;
@@ -66,6 +73,12 @@
     function bookmarkButton(item) {
       const saved = api.isInWatchlist(item.id, item.type);
       return `<button class="watchlist-button${saved ? " watchlist-button-active" : ""}" type="button" data-watchlist-id="${escapeHTML(item.id)}" data-watchlist-type="${item.type}" aria-pressed="${saved}" aria-label="${saved ? "Remove from" : "Add to"} My Watchlist">${icon("bookmark")}</button>`;
+    }
+
+    function trailerButton(item) {
+      if (!trailerUrl(item)) return "";
+      const title = escapeHTML(item.title || item.name || "Camaflix Films");
+      return `<button class="trailer-button" type="button" data-trailer-id="${escapeHTML(item.id)}" data-trailer-type="${item.type}" aria-label="Watch ${title} trailer" title="Watch Trailer">${icon("film")}</button>`;
     }
 
     function titleCard(item, options) {
@@ -87,6 +100,7 @@
               ${progress}
               ${overlay}
             </a>
+            ${trailerButton(item)}
             ${bookmarkButton(item)}
           </div>
           <div class="card-body">
@@ -109,6 +123,14 @@
       let items = [];
       let visible = pageSize;
       const filters = { query: "", genre: "", year: "", interpreter: "" };
+      if (grid) grid.addEventListener("click", (event) => {
+        const trigger = event.target.closest("[data-trailer-id]");
+        if (!trigger) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const item = items.find((entry) => (String(entry.id) === trigger.dataset.trailerId || String(entry.slug) === trigger.dataset.trailerId) && entry.type === trigger.dataset.trailerType);
+        if (item && window.CamaflixTrailer) window.CamaflixTrailer.openModal(item);
+      });
       const initialSearch = new URLSearchParams(window.location.search).get("search");
       if (initialSearch) {
         filters.query = initialSearch;
@@ -212,6 +234,19 @@
       return `<div class="hero-poster poster-fallback">${icon(iconName)}<span>${escapeHTML(label)}</span></div>`;
     }
 
+    function updateHeroTrailer(item) {
+      if (!elements.heroTrailer) return;
+      const hasTrailer = Boolean(item && trailerUrl(item));
+      elements.heroTrailer.hidden = !hasTrailer;
+      if (hasTrailer) {
+        elements.heroTrailer.dataset.trailerId = String(item.id || item.slug || "");
+        elements.heroTrailer.dataset.trailerType = item.type;
+      } else {
+        elements.heroTrailer.removeAttribute("data-trailer-id");
+        elements.heroTrailer.removeAttribute("data-trailer-type");
+      }
+    }
+
     function renderHero() {
       if (!elements.heroFan) return;
       const titles = state.catalog.titles;
@@ -223,6 +258,7 @@
         posters.push(index === 0 ? placeholderPoster("Movies", "film") : index === 1 ? placeholderPoster("Series", "tv") : placeholderPoster("Abasobanuzi", "users"));
       }
       elements.heroFan.innerHTML = posters.join("");
+      updateHeroTrailer(source[0] || null);
       if (!source.length) return;
       const primary = source[0];
       if (elements.heroTitle) elements.heroTitle.textContent = primary.title;
@@ -251,6 +287,11 @@
         button.classList.toggle("watchlist-button-active", saved);
         button.setAttribute("aria-pressed", String(saved));
       });
+    }
+
+    function findTrailerItem(id, type) {
+      const candidates = state.catalog.titles.concat(api.getWatchlist()).concat(api.getContinueWatching());
+      return candidates.find((item) => item && (String(item.id) === String(id) || String(item.slug) === String(id)) && item.type === type) || null;
     }
 
     function findWatchlistItem(id, type) {
@@ -410,6 +451,14 @@
     });
 
     document.addEventListener("click", (event) => {
+      const trailerTrigger = event.target.closest("[data-trailer-id]");
+      if (trailerTrigger) {
+        event.preventDefault();
+        event.stopPropagation();
+        const item = findTrailerItem(trailerTrigger.dataset.trailerId, trailerTrigger.dataset.trailerType);
+        if (item && window.CamaflixTrailer) window.CamaflixTrailer.openModal(item);
+        return;
+      }
       const watchlistButton = event.target.closest("[data-watchlist-id]");
       if (watchlistButton) {
         event.preventDefault();

@@ -341,7 +341,8 @@
     }
 
     function focusableElements() {
-      const root = searchIsOpen() ? modal : document;
+      const trailerModal = document.querySelector("#trailer-modal");
+      const root = searchIsOpen() ? modal : trailerModal && !trailerModal.hidden ? trailerModal : document;
       const selector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
       return Array.from(root.querySelectorAll(selector)).filter((element) => {
         if (element.closest("[hidden]")) return false;

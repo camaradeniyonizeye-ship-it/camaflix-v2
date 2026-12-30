@@ -53,6 +53,7 @@
       interpreter: String(source.interpreter || source.dubber || source.abasobanuzi || ""),
       video_url: String(source.video_url || ""),
       video_url_2: String(source.video_url_2 || ""),
+      trailer_url: String(source.trailer_url || source.trailer || source.trailerUrl || source.youtube_trailer_url || source.youtube_url || "").trim(),
       episodes: asArray(source.episodes)
     });
   }
@@ -192,6 +193,8 @@
     }
   }
 
+  const titleSelect = "id,slug,title,description,poster,backdrop,year,genre,country,interpreter,video_url,video_url_2,trailer_url,episodes,release_date,created_at,updated_at";
+
   async function getTitle(identifier, type) {
     const key = String(identifier || "").trim();
     if (!key) return null;
@@ -203,8 +206,8 @@
     if (existing) return existing;
     if (!isSupabaseConfigured()) return null;
     const table = type === "series" ? config.tables.series : config.tables.movies;
-    let rows = await supabaseRequest(table, { slug: `eq.${key}` });
-    if (!rows.length) rows = await supabaseRequest(table, { id: `eq.${key}` });
+    let rows = await supabaseRequest(table, { slug: `eq.${key}`, select: titleSelect });
+    if (!rows.length) rows = await supabaseRequest(table, { id: `eq.${key}`, select: titleSelect });
     return rows.length ? normalizeTitle(rows[0], type) : null;
   }
 
@@ -281,6 +284,7 @@
         type,
         title: String(item.title || id),
         poster: String(item.poster || item.backdrop || ""),
+        trailer_url: String(item.trailer_url || item.trailer || item.trailerUrl || ""),
         year: String(item.year || ""),
         genre: Array.isArray(item.genre) ? item.genre : [],
         interpreter: String(item.interpreter || ""),

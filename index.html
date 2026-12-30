@@ -77,6 +77,7 @@
   <script src="js/config.js" defer></script>
   <script src="js/nav.js" defer></script>
   <script src="js/api.js" defer></script>
+  <script src="js/trailer.js" defer></script>
   <script src="js/app.js" defer></script>
 </head>
 <body>
@@ -98,6 +99,10 @@
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-play"></use></svg>
               <span id="hero-watch-label">Watch Now</span>
             </a>
+            <button class="button button-gold" id="hero-trailer" type="button" hidden>
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-film"></use></svg>
+              <span>Watch Trailer</span>
+            </button>
             <a class="button button-ghost" href="#catalog">
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-search"></use></svg>
               Search
@@ -219,6 +224,24 @@
         <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
       </div>
     </section>
+    <div class="trailer-modal" id="trailer-modal" hidden>
+      <div class="trailer-backdrop" data-close-trailer></div>
+      <section class="trailer-dialog" role="dialog" aria-modal="true" aria-labelledby="trailer-title">
+        <div class="trailer-dialog-header">
+          <div>
+            <p class="hero-kicker">Trailer</p>
+            <h2 id="trailer-title">Watch Trailer</h2>
+          </div>
+          <button class="icon-button" id="close-trailer" type="button" aria-label="Close trailer" data-close-trailer>
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-close"></use></svg>
+          </button>
+        </div>
+        <div class="trailer-video-shell">
+          <video class="trailer-video" id="trailer-video" controls playsinline preload="metadata" hidden></video>
+          <iframe class="trailer-video" id="trailer-iframe" title="Trailer video" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen hidden></iframe>
+        </div>
+      </section>
+    </div>
     <div class="drawer" id="dubber-drawer" hidden>
       <div class="drawer-backdrop" data-close-drawer></div>
       <section class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="dubber-drawer-title">

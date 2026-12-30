@@ -49,7 +49,8 @@ function normalizeTitle(row, type) {
     country: String(row.country || ""),
     interpreter: String(row.interpreter || row.dubber || row.abasobanuzi || ""),
     video_url: String(row.video_url || ""),
-    video_url_2: String(row.video_url_2 || "")
+    video_url_2: String(row.video_url_2 || ""),
+    trailer_url: String(row.trailer_url || row.trailer || row.trailerUrl || row.youtube_trailer_url || row.youtube_url || "").trim()
   };
 }
 

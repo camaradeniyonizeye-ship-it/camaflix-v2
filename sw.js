@@ -1,5 +1,5 @@
-const SHELL_CACHE = "camaflix-shell-v2";
-const RUNTIME_CACHE = "camaflix-runtime-v2";
+const SHELL_CACHE = "camaflix-shell-v3";
+const RUNTIME_CACHE = "camaflix-runtime-v3";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -18,6 +18,7 @@ const APP_SHELL = [
   "./js/config.js",
   "./js/nav.js",
   "./js/api.js",
+  "./js/trailer.js",
   "./js/app.js",
   "./js/player.js",
   "./js/stream-router.js",

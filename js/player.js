@@ -24,6 +24,7 @@
       resumePill: document.querySelector("#resume-pill"),
       resumeLabel: document.querySelector("#resume-label"),
       watchlistButton: document.querySelector("#watchlist-button"),
+      trailerButton: document.querySelector("#watch-trailer-button"),
       whatsappShare: document.querySelector("#whatsapp-share"),
       copyLink: document.querySelector("#copy-link"),
       playbackSpeed: document.querySelector("#playback-speed"),
@@ -77,6 +78,12 @@
     function pageUrl(item) {
       const type = item.type === "series" ? "series" : "movie";
       return `${siteBase()}/watch.html?type=${encodeURIComponent(type)}&id=${encodeURIComponent(item.slug || item.id)}`;
+    }
+
+    function trailerUrl(item) {
+      if (window.CamaflixTrailer) return window.CamaflixTrailer.itemUrl(item);
+      const source = item || {};
+      return String(source.trailer_url || source.trailerUrl || source.youtube_trailer_url || source.youtube_url || source.trailer || "").trim();
     }
 
     function setStatus(message) {
@@ -138,6 +145,22 @@
       setMetaContent('meta[name="twitter:title"]', title);
       setMetaContent('meta[name="twitter:description"]', description);
       setMetaContent('meta[name="twitter:image"]', socialThumb);
+      const rawTrailer = trailerUrl(item);
+      const trailerTarget = window.CamaflixTrailer
+        ? window.CamaflixTrailer.normalize(rawTrailer)
+        : { kind: /\.(mp4|m3u8)(?:\?|$)/i.test(rawTrailer) ? "video" : "embed", url: rawTrailer, embedUrl: rawTrailer };
+      const trailerSchema = rawTrailer ? {
+        "@type": "VideoObject",
+        name: `${item.title} Trailer`,
+        description: `Trailer for ${item.title}`,
+        thumbnailUrl: poster,
+        contentUrl: trailerTarget.kind === "video" ? absoluteUrl(trailerTarget.url) : undefined,
+        embedUrl: trailerTarget.kind === "embed" ? trailerTarget.embedUrl : undefined,
+        url: trailerTarget.url ? absoluteUrl(trailerTarget.url) : undefined,
+        genre: genres,
+        country,
+        datePublished: item.year || undefined
+      } : null;
       if (elements.schema) {
         elements.schema.textContent = JSON.stringify({
           "@context": "https://schema.org",
@@ -148,6 +171,7 @@
           uploadDate: item.release_date || (item.year ? `${item.year}-01-01` : new Date().toISOString()),
           contentUrl: mediaUrl ? absoluteUrl(mediaUrl) : undefined,
           embedUrl: url,
+          trailer: trailerSchema || undefined,
           genre: genres,
           country,
           datePublished: item.year || undefined,
@@ -167,6 +191,7 @@
     }
 
     function renderInfo(item) {
+      updateTrailerButton(item);
       if (elements.title) elements.title.textContent = item.title;
       if (elements.type) elements.type.textContent = item.type === "series" ? "Series" : "Movies";
       if (elements.meta) {
@@ -193,6 +218,11 @@
       elements.resumePill.dataset.time = String(saved.currentTime);
       if (elements.resumeLabel) elements.resumeLabel.textContent = `Resume at ${formatTime(saved.currentTime)}`;
       elements.resumePill.hidden = false;
+    }
+
+    function updateTrailerButton(item) {
+      if (!elements.trailerButton) return;
+      elements.trailerButton.hidden = !(item && trailerUrl(item));
     }
 
     function updateWatchlistButton() {
@@ -322,6 +352,7 @@
         type: item.type,
         title: item.title,
         poster: item.poster,
+        trailer_url: trailerUrl(item),
         progress: duration ? Math.round((currentTime / duration) * 100) : 0,
         currentTime,
         duration,
@@ -637,6 +668,7 @@
     }
 
     document.addEventListener("keydown", (event) => {
+      if (event.target.closest && event.target.closest("#trailer-modal")) return;
       if (isTyping(event.target) || !elements.video || elements.video.hidden) return;
       const videoFocused = document.activeElement === elements.video;
       const tvMode = document.body.classList.contains("tv-mode");
@@ -677,6 +709,9 @@
     });
 
     if (elements.download) elements.download.addEventListener("click", download);
+    if (elements.trailerButton) elements.trailerButton.addEventListener("click", () => {
+      if (currentItem && window.CamaflixTrailer) window.CamaflixTrailer.openModal(currentItem);
+    });
     if (elements.watchlistButton) elements.watchlistButton.addEventListener("click", () => {
       if (!currentItem) return;
       api.toggleWatchlist(currentItem);
@@ -724,6 +759,7 @@
     setTheaterMode(savedTheaterMode);
 
     if (!identifier) {
+      updateTrailerButton(null);
       showPlaceholder("No title was selected.");
       setStatus("Return to the catalog and choose a title.");
       if (elements.download) elements.download.disabled = true;
@@ -751,6 +787,7 @@
         });
       })
       .catch(() => {
+        updateTrailerButton(null);
         showPlaceholder("Title not found.");
         setStatus("The selected title is unavailable.");
         if (elements.download) elements.download.disabled = true;

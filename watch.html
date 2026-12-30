@@ -53,6 +53,7 @@
   <script src="js/nav.js" defer></script>
   <script src="js/api.js" defer></script>
   <script src="js/stream-router.js" defer></script>
+  <script src="js/trailer.js" defer></script>
   <script src="js/player.js" defer></script>
 </head>
 <body data-page="watch">
@@ -82,6 +83,10 @@
           <button class="button button-ghost" id="watchlist-button" type="button" aria-pressed="false">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-bookmark"></use></svg>
             <span>My Watchlist</span>
+          </button>
+          <button class="button button-gold" id="watch-trailer-button" type="button" hidden>
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-film"></use></svg>
+            <span>Watch Trailer</span>
           </button>
           <button class="button button-gold" id="download-button" type="button">Download</button>
           <a class="button button-ghost share-button" id="whatsapp-share" href="#" target="_blank" rel="noopener">
@@ -149,6 +154,24 @@
         <button class="button button-ghost" id="next-episode-cancel" type="button">Cancel</button>
       </div>
     </aside>
+    <div class="trailer-modal" id="trailer-modal" hidden>
+      <div class="trailer-backdrop" data-close-trailer></div>
+      <section class="trailer-dialog" role="dialog" aria-modal="true" aria-labelledby="trailer-title">
+        <div class="trailer-dialog-header">
+          <div>
+            <p class="hero-kicker">Trailer</p>
+            <h2 id="trailer-title">Watch Trailer</h2>
+          </div>
+          <button class="icon-button" id="close-trailer" type="button" aria-label="Close trailer" data-close-trailer>
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-close"></use></svg>
+          </button>
+        </div>
+        <div class="trailer-video-shell">
+          <video class="trailer-video" id="trailer-video" controls playsinline preload="metadata" hidden></video>
+          <iframe class="trailer-video" id="trailer-iframe" title="Trailer video" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen hidden></iframe>
+        </div>
+      </section>
+    </div>
   </main>
 </body>
 </html>

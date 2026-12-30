@@ -27,6 +27,7 @@
       interpreter: document.querySelector("#admin-interpreter"),
       videoUrl: document.querySelector("#admin-video-url"),
       videoUrl2: document.querySelector("#admin-video-url-2"),
+      trailerUrl: document.querySelector("#admin-trailer-url"),
       seriesId: document.querySelector("#admin-series-id"),
       season: document.querySelector("#admin-season"),
       episode: document.querySelector("#admin-episode"),
@@ -331,7 +332,7 @@
 
     function toggleEntityFields() {
       const isEpisode = currentEntity === "episodes";
-      const movieOnly = [elements.slug, elements.year, elements.description, elements.poster, elements.posterFile, elements.backdrop, elements.genre, elements.country, elements.interpreter];
+      const movieOnly = [elements.slug, elements.year, elements.description, elements.poster, elements.posterFile, elements.backdrop, elements.genre, elements.country, elements.interpreter, elements.trailerUrl];
       const episodeOnly = [elements.seriesId, elements.season, elements.episode];
       movieOnly.forEach((input) => {
         const field = input.closest(".field");
@@ -385,6 +386,7 @@
       elements.interpreter.value = record && record.interpreter ? record.interpreter : "";
       elements.videoUrl.value = record && record.video_url ? record.video_url : "";
       elements.videoUrl2.value = record && record.video_url_2 ? record.video_url_2 : "";
+      elements.trailerUrl.value = record && (record.trailer_url || record.trailer || record.trailerUrl) ? record.trailer_url || record.trailer || record.trailerUrl : "";
       elements.seriesId.value = record && record.series_id ? record.series_id : "";
       elements.season.value = record && record.season ? record.season : "";
       elements.episode.value = record && record.episode ? record.episode : "";
@@ -421,7 +423,8 @@
         country: elements.country.value.trim(),
         interpreter: elements.interpreter.value.trim(),
         video_url: elements.videoUrl.value.trim(),
-        video_url_2: elements.videoUrl2.value.trim()
+        video_url_2: elements.videoUrl2.value.trim(),
+        trailer_url: elements.trailerUrl.value.trim()
       };
     }
 
