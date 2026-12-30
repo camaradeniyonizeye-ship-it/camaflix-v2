@@ -6,7 +6,10 @@ import {
   cleanText,
   cleanTitle,
   cleanInterpreter,
-  syncCatalog
+  syncCatalog,
+  dedupeCatalogItems,
+  mergeEpisodeRecords,
+  itemKey as catalogItemKey
 } from "./sync-catalog.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -32,6 +35,11 @@ function integer(value, fallback, minimum = 0) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return fallback;
   return Math.max(minimum, Math.floor(parsed));
+}
+
+function limitForRun(values, context, episode = false) {
+  if (context.fullBackfill) return values;
+  return values.slice(0, episode ? context.episodeLimit : context.limit);
 }
 
 function decode(value) {
@@ -448,7 +456,7 @@ async function crawlAgasnow(context) {
   };
   collect(movieXml, "movie");
   collect(tvXml, "tv");
-  const docs = await mapLimit(entries.slice(0, context.limit), context.concurrency, async (entry) => {
+  const docs = await mapLimit(limitForRun(entries, context), context.concurrency, async (entry) => {
     const slug = safeSlug(entry.slug);
     const base = `https://agasobanuyenow.com/${entry.type === "tv" ? "tv" : "movies"}/${encodeURIComponent(slug)}`;
     const detail = await fetchHtml(context, base);
@@ -469,7 +477,7 @@ async function crawlAgasnow(context) {
         downloadLink: direct
       }];
     } else {
-      const pairs = agasnowEpisodesFromText(detail, slug).slice(0, context.episodeLimit || 25);
+      const pairs = limitForRun(agasnowEpisodesFromText(detail, slug), context, true);
       doc.episodes = await mapLimit(pairs, context.concurrency, async ([season, episode]) => {
         const watchUrl = `https://agasobanuyenow.com/watch/tv/${encodeURIComponent(slug)}/${season}/${episode}`;
         const watch = await fetchHtml(context, watchUrl);
@@ -662,7 +670,7 @@ function oshakurSlugInfo(slug) {
 
 async function crawlOshakur(context) {
   const xml = await fetchHtml(context, "https://www.oshakurfilms.com/sitemap.xml");
-  const slugs = extractSitemapUrls(xml, /\/watch\/([A-Za-z0-9._~%-]+?)\/?$/i).map(safeSlug).filter(Boolean).slice(0, context.limit);
+  const slugs = limitForRun(extractSitemapUrls(xml, /\/watch\/([A-Za-z0-9._~%-]+?)\/?$/i).map(safeSlug).filter(Boolean), context);
   const docs = await mapLimit(slugs, context.concurrency, async (slug) => {
     const html = await fetchHtml(context, `https://www.oshakurfilms.com/watch/${encodeURIComponent(slug)}`);
     return html ? parseSourcePage(html, slug, "Movie", "oshakurfilms.com") : null;
@@ -694,13 +702,7 @@ async function crawlOshakur(context) {
     group.episodes.push(...incoming);
   }
   const series = Array.from(groups.values()).map((group) => {
-    const seen = new Set();
-    const episodes = group.episodes.filter((episode) => {
-      const key = `${episode.season}|${episode.episode}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    }).sort((a, b) => a.season - b.season || a.episode - b.episode);
+    const episodes = mergeEpisodeRecords(catalogItemKey(group), group.episodes);
     return { ...group, episodes, video_url: episodes[0]?.url || group.video_url, video_url_2: episodes[0]?.downloadUrl || group.video_url_2 };
   }).filter((item) => item.episodes.length);
   return { items: movies.concat(series), errors: docs.filter((doc) => doc && doc.__error).map((doc) => doc.__error) };
@@ -709,11 +711,15 @@ async function crawlOshakur(context) {
 async function crawlAgaslive(context) {
   const items = [];
   const errors = [];
-  const pages = Math.min(15, integer(context.env.EXTERNAL_WORDPRESS_PAGES, 1, 1));
+  const seenPages = new Set();
+  const pages = context.fullBackfill ? Number.POSITIVE_INFINITY : Math.min(15, integer(context.env.EXTERNAL_WORDPRESS_PAGES, 1, 1));
   for (let page = 1; page <= pages; page += 1) {
     const endpoint = `https://www.agasobanuyelive.com/wp-json/wp/v2/posts?per_page=100&page=${page}&_fields=${encodeURIComponent("id,title,date,link,content")}`;
     const posts = await fetchJson(context, endpoint);
     if (!Array.isArray(posts) || !posts.length) break;
+    const pageSignature = posts.map((post) => post.id || post.link).join("|");
+    if (seenPages.has(pageSignature)) break;
+    seenPages.add(pageSignature);
     const docs = await mapLimit(posts, context.concurrency, async (post) => {
       const content = String(post.content?.rendered || "");
       const slug = `agaslive-${post.id}`;
@@ -755,7 +761,7 @@ async function crawlSitemapSource(context, config) {
   const xml = await fetchHtml(context, config.sitemap);
   let slugs = extractSitemapUrls(xml, config.path).map(safeSlug).filter(Boolean);
   if (config.skipNumeric) slugs = slugs.filter((slug) => !/^\d+$/.test(slug));
-  slugs = [...new Set(slugs)].slice(0, context.limit);
+  slugs = limitForRun([...new Set(slugs)], context);
   const docs = await mapLimit(slugs, context.concurrency, async (slug) => {
     const html = await fetchHtml(context, config.detail(slug));
     if (!html) return null;
@@ -810,12 +816,23 @@ function parseMujyosiDetail(html, id, type) {
 }
 
 async function crawlMujyosi(context) {
+  const explicitRange = context.env.MUJ_YOSI_START !== undefined || context.env.MUJ_YOSI_END !== undefined;
   const maxId = integer(context.env.MUJ_YOSI_MAX_ID, 0, 0);
-  if (!maxId) return { items: [], errors: ["MUJ_YOSI_MAX_ID is required when the mujyosi source is enabled"] };
-  const maxSeries = integer(context.env.MUJ_YOSI_MAX_SERIES_ID, maxId, 0);
+  if (!explicitRange && !maxId) return { items: [], errors: ["MUJ_YOSI_MAX_ID or MUJ_YOSI_START/MUJ_YOSI_END is required when the mujyosi source is enabled"] };
+  const start = integer(context.env.MUJ_YOSI_START, 1, 1);
+  const end = integer(context.env.MUJ_YOSI_END, explicitRange ? start : maxId, start);
+  const seriesStart = integer(context.env.MUJ_YOSI_SERIES_START, start, 1);
+  const seriesEnd = explicitRange
+    ? integer(context.env.MUJ_YOSI_SERIES_END ?? context.env.MUJ_YOSI_END, end, seriesStart)
+    : integer(context.env.MUJ_YOSI_MAX_SERIES_ID, maxId, seriesStart);
+  if (end < start || seriesEnd < seriesStart) return { items: [], errors: ["Mujyosi range end must be greater than or equal to its start"] };
+  const movieCount = end - start + 1;
+  const seriesCount = seriesEnd - seriesStart + 1;
+  const movieTotal = explicitRange || context.fullBackfill ? movieCount : Math.min(movieCount, context.limit);
+  const seriesTotal = explicitRange || context.fullBackfill ? seriesCount : Math.min(seriesCount, context.limit);
   const entries = [
-    ...Array.from({ length: Math.min(maxId, context.limit) }, (_, index) => ({ id: index + 1, type: "movie" })),
-    ...Array.from({ length: Math.min(maxSeries, context.limit) }, (_, index) => ({ id: index + 1, type: "series" }))
+    ...Array.from({ length: movieTotal }, (_, index) => ({ id: start + index, type: "movie" })),
+    ...Array.from({ length: seriesTotal }, (_, index) => ({ id: seriesStart + index, type: "series" }))
   ];
   const docs = await mapLimit(entries, context.concurrency, async (entry) => {
     const html = await fetchHtml(context, `https://mujyosi.store/${entry.type}/${entry.id}`);
@@ -870,7 +887,8 @@ async function crawlKinyaFilms(context) {
   if (!key) return { items: [], errors: [], skipped: ["kinyafilms skipped: KINYA_FILMS_ANON_KEY is not configured"] };
   const items = [];
   const errors = [];
-  const pages = Math.min(15, integer(context.env.EXTERNAL_KINYA_PAGES, 1, 1));
+  const seenPages = new Set();
+  const pages = context.fullBackfill ? Number.POSITIVE_INFINITY : Math.min(15, integer(context.env.EXTERNAL_KINYA_PAGES, 1, 1));
   for (let page = 0; page < pages; page += 1) {
     const offset = page * 300;
     const rows = await kinyaRequest(context, key, `/Movies?select=id,title,type,year,umusobanuzi,posterImageUrl,description,genre,video_url,download_link&limit=300&offset=${offset}&order=id`);
@@ -878,6 +896,9 @@ async function crawlKinyaFilms(context) {
       if (page === 0) errors.push("KinyaFilms listing unavailable");
       break;
     }
+    const pageSignature = rows.map((row) => row.id).join("|");
+    if (seenPages.has(pageSignature)) break;
+    seenPages.add(pageSignature);
     const seasonIds = rows.filter((row) => ["Series", "Season"].includes(row.type)).map((row) => row.id);
     const episodesBySeries = new Map();
     if (seasonIds.length) {
@@ -910,10 +931,11 @@ async function crawlKinyaFilms(context) {
 }
 
 async function crawlExternalCatalog(context) {
-  const requested = String(context.env.EXTERNAL_SOURCES || DEFAULT_SOURCES.join(","))
-    .split(/[,\s]+/)
-    .map((name) => name.trim().toLowerCase())
+  const parseSources = (value) => (Array.isArray(value) ? value : String(value || "").split(/[,\s]+/))
+    .map((name) => String(name).trim().toLowerCase())
     .filter(Boolean);
+  const requested = parseSources(context.sources || context.env.EXTERNAL_SOURCES || DEFAULT_SOURCES.join(","));
+  const excluded = new Set(parseSources(context.excludeSources || context.env.EXTERNAL_EXCLUDE_SOURCES));
   const crawlers = {
     agasnow: crawlAgasnow,
     oshakur: crawlOshakur,
@@ -925,7 +947,7 @@ async function crawlExternalCatalog(context) {
   };
   const items = [];
   const report = { sources: [], errors: [], skipped: [] };
-  for (const name of requested) {
+  for (const name of requested.filter((source) => !excluded.has(source))) {
     if (!crawlers[name]) {
       report.errors.push(`Unknown external source: ${name}`);
       continue;
@@ -940,7 +962,7 @@ async function crawlExternalCatalog(context) {
       report.errors.push(`${name}: ${error.message}`);
     }
   }
-  return { items: items.slice(0, context.totalLimit), report };
+  return { items: context.fullBackfill ? items : items.slice(0, context.totalLimit), report };
 }
 
 function claimIds(entity, property) {
@@ -1044,16 +1066,7 @@ async function readRemoteItems(context) {
 }
 
 function dedupeItems(items) {
-  const unique = new Map();
-  for (const item of items) {
-    if (!item || !cleanText(item.title || item.name)) continue;
-    const type = ["series", "season", "tv"].includes(String(item.type || item.kind || "").toLowerCase()) ? "series" : "movie";
-    const interpreter = cleanInterpreter(item.interpreter || item.dubber, item.title || item.name, item.slug, item.description || item.desc);
-    const key = `${type}|${norm(item.title || item.name)}|${norm(interpreter)}`;
-    const previous = unique.get(key);
-    if (!previous || (item.episodes?.length || 0) > (previous.episodes?.length || 0)) unique.set(key, item);
-  }
-  return Array.from(unique.values());
+  return dedupeCatalogItems(items);
 }
 
 function makeContext(options) {
@@ -1061,6 +1074,11 @@ function makeContext(options) {
   return {
     env,
     fetch: options.fetch || globalThis.fetch,
+    sources: options.sources ?? env.EXTERNAL_SOURCES ?? "",
+    excludeSources: options.excludeSources ?? env.EXTERNAL_EXCLUDE_SOURCES ?? "",
+    fullBackfill: options.fullBackfill !== undefined
+      ? Boolean(options.fullBackfill)
+      : ["1", "true", "yes"].includes(String(env.FULL_BACKFILL || "").toLowerCase()),
     limit: integer(options.limit ?? env.EXTERNAL_LIMIT, 25, 1),
     totalLimit: integer(options.totalLimit ?? env.EXTERNAL_TOTAL_LIMIT, 200, 1),
     concurrency: integer(options.concurrency ?? env.EXTERNAL_CONCURRENCY, 4, 1),
@@ -1093,7 +1111,8 @@ async function syncExternalCatalog(options = {}) {
   if (context.env.EXTERNAL_CATALOG_FILE || context.env.CATALOG_SOURCE_FILE) {
     supplemental.push(...await readLocalItems(context.env));
   }
-  items = dedupeItems([...(items || []), ...supplemental]).slice(0, context.totalLimit);
+  items = dedupeItems([...(items || []), ...supplemental]);
+  if (!context.fullBackfill) items = items.slice(0, context.totalLimit);
   if (apply && options.enrich !== false) items = await enrichExternalItems(context, items);
   const result = await syncCatalog({
     items,
@@ -1170,7 +1189,10 @@ async function main() {
   const omdbMax = omdbValue === undefined ? undefined : Number(omdbValue);
   const wikidataValue = flagValue(args, "wikidata-max");
   const wikidataMax = wikidataValue === undefined ? undefined : Number(wikidataValue);
-  const result = await syncExternalCatalog({ apply, limit, omdbMax, wikidataMax });
+  const fullBackfill = args.includes("--full-backfill") ? true : undefined;
+  const sources = flagValue(args, "source");
+  const excludeSources = flagValue(args, "exclude-source");
+  const result = await syncExternalCatalog({ apply, limit, omdbMax, wikidataMax, fullBackfill, sources, excludeSources });
   console.log(JSON.stringify(result.report, null, 2));
 }
 
@@ -1183,6 +1205,9 @@ export {
   docToItem,
   extractSitemapUrls,
   crawlExternalCatalog,
+  crawlMujyosi,
+  makeContext,
+  dedupeItems,
   wikidataLookup,
   enrichExternalItems,
   syncExternalCatalog,

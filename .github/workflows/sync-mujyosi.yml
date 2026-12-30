@@ -1,0 +1,91 @@
+name: Sync Mujyosi catalog batches
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Apply Supabase writes (leave false for offline/static dry-run)"
+        type: boolean
+        default: false
+      full_backfill:
+        description: "Remove per-run limits while sweeping the selected Mujyosi range"
+        type: boolean
+        default: false
+      mujyosi_start:
+        description: "First Mujyosi movie/series ID to include (inclusive)"
+        type: number
+        default: 1
+      mujyosi_end:
+        description: "Last Mujyosi movie/series ID to include (inclusive)"
+        type: number
+        default: 1000
+
+permissions:
+  contents: write
+
+concurrency:
+  group: camaflix-sync-mujyosi
+  cancel-in-progress: false
+
+jobs:
+  sync-mujyosi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Sync Mujyosi and regenerate static SEO
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
+          OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
+          OMDB_MAX: ${{ vars.OMDB_MAX }}
+          WIKIDATA_MAX: ${{ vars.WIKIDATA_MAX }}
+          EXTERNAL_CONCURRENCY: ${{ vars.EXTERNAL_CONCURRENCY }}
+          EXTERNAL_EPISODE_LIMIT: ${{ vars.EXTERNAL_EPISODE_LIMIT }}
+          EXTERNAL_TIMEOUT_MS: ${{ vars.EXTERNAL_TIMEOUT_MS }}
+          MUJ_YOSI_START: ${{ github.event.inputs.mujyosi_start }}
+          MUJ_YOSI_END: ${{ github.event.inputs.mujyosi_end }}
+          MUJ_YOSI_MAX_ID: ${{ vars.MUJ_YOSI_MAX_ID }}
+          MUJ_YOSI_MAX_SERIES_ID: ${{ vars.MUJ_YOSI_MAX_SERIES_ID }}
+          CATALOG_SOURCE_URL: ${{ vars.CATALOG_SOURCE_URL }}
+          CATALOG_SOURCE_FILE: ${{ vars.CATALOG_SOURCE_FILE }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          POSTER_SUBDOMAIN_URL: ${{ vars.POSTER_SUBDOMAIN_URL }}
+        run: |
+          ARGS="--dry-run --source mujyosi"
+          APPLY=false
+          if [ "${{ github.event.inputs.apply }}" = "true" ]; then
+            ARGS="--apply --source mujyosi"
+            APPLY=true
+          fi
+          if [ "${{ github.event.inputs.full_backfill }}" = "true" ]; then
+            ARGS="$ARGS --full-backfill"
+          fi
+          if [ "$APPLY" = "true" ]; then
+            node scripts/sync-external-catalog.mjs $ARGS
+            node scripts/build-seo.js
+          else
+            CATALOG_SOURCE_URL="" node scripts/sync-external-catalog.mjs $ARGS
+            node scripts/build-seo.js --static-only
+          fi
+      - name: Commit generated catalog on main
+        if: github.event.inputs.apply == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- data/catalog.json sitemap.xml robots.txt
+          if git diff --cached --quiet; then
+            echo "No generated changes"
+            exit 0
+          fi
+          git commit -m "Sync Mujyosi catalog and regenerate static SEO"
+          git push origin HEAD:main

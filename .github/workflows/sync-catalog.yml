@@ -9,6 +9,10 @@ on:
         description: "Apply Supabase writes (leave false for offline local/static dry-run)"
         type: boolean
         default: false
+      full_backfill:
+        description: "Remove per-run source, episode, and total limits for a complete catalog backfill"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -56,10 +60,16 @@ jobs:
           POSTER_SUBDOMAIN_URL: ${{ vars.POSTER_SUBDOMAIN_URL }}
         run: |
           ARGS="--dry-run"
+          APPLY=false
           if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.apply }}" = "true" ]; then
             ARGS="--apply"
+            APPLY=true
           fi
-          if [ "$ARGS" = "--apply" ]; then
+          ARGS="$ARGS --exclude-source mujyosi"
+          if [ "${{ github.event.inputs.full_backfill }}" = "true" ]; then
+            ARGS="$ARGS --full-backfill"
+          fi
+          if [ "$APPLY" = "true" ]; then
             node scripts/sync-external-catalog.mjs $ARGS
             node scripts/build-seo.js
           else

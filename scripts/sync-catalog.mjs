@@ -644,21 +644,225 @@ async function prepareTitle(raw, context) {
   };
 }
 
+function dedupeType(item) {
+  const source = item || {};
+  return ["series", "season", "tv"].includes(String(source.type || source.kind || "").toLowerCase()) ? "series" : "movie";
+}
+
+function dedupeTitle(item) {
+  const source = item || {};
+  let title = cleanTitle(cleanText(source.title || source.name || ""));
+  const suffix = title.match(/^(.*?)\s+[-–—|]\s+(?:by\s+)?([A-Za-z][A-Za-z0-9 .'&]{1,40})$/i);
+  if (suffix && (/^by\s+/i.test(title.split(/\s+[-–—|]\s+/).pop() || "") || INTERPRETER_ALIASES.has(normKey(suffix[2])))) {
+    title = suffix[1].trim();
+  }
+  return title;
+}
+
+function dedupeInterpreter(item) {
+  const source = item || {};
+  return cleanInterpreter(
+    source.interpreter || source.dubber || source.umusobanuzi,
+    source.title || source.name || "",
+    source.slug || "",
+    source.description || source.desc || ""
+  );
+}
+
 function itemKey(item) {
-  return `${item.type}|${normKey(item.title)}|${normKey(item.interpreter)}`;
+  return `${dedupeType(item)}|${normKey(dedupeTitle(item))}|${normKey(dedupeInterpreter(item))}`;
+}
+
+function episodeDedupeKey(seriesKey, episode) {
+  const source = episode || {};
+  const season = episodeNumber(source.season, 1);
+  const rawNumber = source.episode ?? source.episode_number ?? source.num ?? source.number ?? source.part ?? source.label ?? "";
+  const number = episodeNumber(rawNumber, 1);
+  return `${seriesKey}|${season}|${number}`;
+}
+
+function uniqueUrls(values) {
+  return [...new Set(values
+    .filter((value) => typeof value === "string")
+    .map((value) => normalizeMediaUrl(value))
+    .filter(Boolean))];
+}
+
+function mirrorCandidates(item) {
+  const source = item || {};
+  const parts = Array.isArray(source.parts) ? source.parts : [];
+  const episodes = parseEpisodeList(source.episodes);
+  return uniqueUrls([
+    source.video_url,
+    source.video_url_2,
+    source.watchUrl,
+    source.downloadUrl,
+    source.download_url,
+    ...(Array.isArray(source.mirror_urls) ? source.mirror_urls : []),
+    ...parts.flatMap((part) => [part?.streamingLink, part?.downloadLink, part?.url, part?.videoUrl, part?.downloadUrl]),
+    ...episodes.flatMap((episode) => [episode?.url, episode?.downloadUrl, episode?.video_url, episode?.video_url_2])
+  ]);
+}
+
+function mergeMirrorPair(left, right) {
+  const first = left || {};
+  const second = right || {};
+  const firstPair = uniqueUrls([first.video_url, first.video_url_2]);
+  const secondPair = uniqueUrls([second.video_url, second.video_url_2]);
+  const all = uniqueUrls([...mirrorCandidates(first), ...mirrorCandidates(second), ...firstPair, ...secondPair]);
+  const primary = firstPair[0] || secondPair[0] || all[0] || "";
+  const secondaryCandidates = [
+    ...(!firstPair[1] ? [secondPair[1], secondPair[0]] : []),
+    firstPair[1],
+    secondPair[1],
+    secondPair[0],
+    firstPair[0],
+    ...all
+  ];
+  const secondary = secondaryCandidates.find((url) => url && url !== primary) || "";
+  return { video_url: primary, video_url_2: secondary, mirror_urls: all };
+}
+
+function mergedGenres(left, right) {
+  const values = [];
+  for (const value of [left, right]) {
+    if (Array.isArray(value)) values.push(...value);
+    else if (value) values.push(value);
+  }
+  return normalizeGenres(values);
+}
+
+function normalizeEpisodeForMerge(raw, index) {
+  const source = raw && typeof raw === "object" ? raw : {};
+  const rawNumber = source.episode ?? source.episode_number ?? source.num ?? source.number ?? source.part ?? source.label ?? index + 1;
+  const episode = episodeNumber(rawNumber, index + 1);
+  const season = episodeNumber(source.season, 1);
+  const videoUrl = normalizeMediaUrl(source.video_url || source.url || source.dl || source.watchUrl || "");
+  const videoUrl2 = normalizeMediaUrl(source.video_url_2 || source.downloadUrl || source.download_url || "");
+  return {
+    ...source,
+    season,
+    episode,
+    title: cleanText(source.title) || `Episode ${episode}`,
+    video_url: videoUrl,
+    video_url_2: videoUrl2,
+    url: videoUrl || cleanText(source.url),
+    downloadUrl: videoUrl2 || cleanText(source.downloadUrl)
+  };
+}
+
+function mergeEpisodeRecords(seriesKey, ...lists) {
+  const merged = new Map();
+  for (const list of lists) {
+    parseEpisodeList(list).forEach((raw, index) => {
+      const incoming = normalizeEpisodeForMerge(raw, index);
+      const key = episodeDedupeKey(seriesKey, incoming);
+      if (!merged.has(key)) {
+        merged.set(key, incoming);
+        return;
+      }
+      const previous = merged.get(key);
+      const mirrors = mergeMirrorPair(previous, incoming);
+      merged.set(key, {
+        ...previous,
+        ...incoming,
+        title: previous.title && !/^Episode \d+$/i.test(previous.title) ? previous.title : incoming.title,
+        ...mirrors,
+        url: mirrors.video_url || previous.url || incoming.url || "",
+        downloadUrl: mirrors.video_url_2 || previous.downloadUrl || incoming.downloadUrl || ""
+      });
+    });
+  }
+  return Array.from(merged.values()).sort((a, b) => a.season - b.season || a.episode - b.episode);
+}
+
+function normalizeDedupeItem(raw) {
+  const source = raw && typeof raw === "object" ? raw : {};
+  const type = dedupeType(source);
+  return {
+    ...source,
+    type,
+    title: dedupeTitle(source),
+    interpreter: dedupeInterpreter(source),
+    poster: cleanText(source.poster || source.poster_url || source.image || ""),
+    backdrop: cleanText(source.backdrop || source.backdrop_url || source.poster || source.poster_url || ""),
+    trailer_url: cleanText(source.trailer_url || source.trailer || source.trailerUrl || source.youtube_trailer_url || source.youtube_url || ""),
+    description: cleanText(source.description || source.desc || source.overview || ""),
+    year: source.year || source.release_date || null,
+    country: cleanText(source.country || ""),
+    genre: source.genre || source.genres || "",
+    video_url: normalizeMediaUrl(source.video_url || source.watchUrl || source.downloadUrl || ""),
+    video_url_2: normalizeMediaUrl(source.video_url_2 || source.downloadUrl || source.download_url || ""),
+    episodes: parseEpisodeList(source.episodes)
+  };
+}
+
+function metadataScore(item) {
+  return ["poster", "backdrop", "trailer_url", "description", "year", "country", "genre", "video_url", "video_url_2"]
+    .reduce((score, field) => score + (item[field] && (!Array.isArray(item[field]) || item[field].length) ? 1 : 0), 0);
+}
+
+function mergeCatalogItems(left, right) {
+  const first = normalizeDedupeItem(left);
+  const second = normalizeDedupeItem(right);
+  const preferred = metadataScore(second) > metadataScore(first) ? second : first;
+  const alternative = preferred === first ? second : first;
+  const mirrors = mergeMirrorPair(first, second);
+  const ratings = [validRating(first.rating), validRating(second.rating)].filter((value) => value !== null);
+  const merged = {
+    ...first,
+    ...second,
+    type: first.type,
+    title: first.title || second.title,
+    interpreter: first.interpreter || second.interpreter,
+    description: first.description.length >= second.description.length ? first.description : second.description,
+    poster: preferred.poster || alternative.poster,
+    backdrop: preferred.backdrop || alternative.backdrop || preferred.poster || alternative.poster || "",
+    trailer_url: preferred.trailer_url || alternative.trailer_url,
+    year: validYear(preferred.year) || validYear(alternative.year) || preferred.year || alternative.year || null,
+    country: preferred.country || alternative.country,
+    genre: mergedGenres(first.genre, second.genre),
+    rating: ratings.length ? Math.max(...ratings) : null,
+    slug: first.slug || second.slug || "",
+    id: first.id || second.id,
+    detail_url: first.detail_url || second.detail_url || "",
+    source: first.source || second.source || "",
+    ...mirrors
+  };
+  const sourceValues = [first.source, second.source];
+  for (const value of [first.sources, second.sources]) {
+    if (Array.isArray(value)) sourceValues.push(...value);
+    else if (value) sourceValues.push(value);
+  }
+  merged.sources = [...new Set(sourceValues.filter(Boolean))];
+  if (first.type === "series") {
+    merged.series_key = itemKey(merged);
+    merged.episodes = mergeEpisodeRecords(merged.series_key, first.episodes, second.episodes);
+  } else {
+    merged.episodes = first.episodes;
+  }
+  return merged;
+}
+
+function dedupeCatalogItems(items) {
+  const unique = new Map();
+  for (const raw of Array.isArray(items) ? items : []) {
+    if (!raw || typeof raw !== "object" || !cleanText(raw.title || raw.name)) continue;
+    const item = normalizeDedupeItem(raw);
+    item.mirror_urls = mirrorCandidates(item);
+    if (item.type === "series") {
+      item.series_key = itemKey(item);
+      item.episodes = mergeEpisodeRecords(item.series_key, item.episodes);
+    }
+    const key = itemKey(item);
+    unique.set(key, unique.has(key) ? mergeCatalogItems(unique.get(key), item) : item);
+  }
+  return Array.from(unique.values());
 }
 
 function findExisting(item, existing) {
-  if (item.id) {
-    const byId = existing.titles.find((candidate) => String(candidate.id) === String(item.id) && candidate.type === item.type);
-    if (byId) return byId;
-  }
   const key = itemKey(item);
-  const exact = existing.titles.find((candidate) => itemKey(candidate) === key);
-  if (exact) return exact;
-  return existing.titles.find((candidate) => candidate.type === item.type
-    && normKey(candidate.title) === normKey(item.title)
-    && (!item.year || !candidate.year || Number(candidate.year) === Number(item.year)));
+  return existing.titles.find((candidate) => itemKey(candidate) === key) || null;
 }
 
 function titleValues(item) {
@@ -691,20 +895,8 @@ function parseEpisodeList(value) {
   }
 }
 
-function episodeIdentity(raw) {
-  const source = raw || {};
-  const season = episodeNumber(source.season, 1);
-  const value = source.episode ?? source.episode_number ?? source.num ?? source.number ?? source.part ?? "";
-  const number = String(value).trim() === "" ? "" : episodeNumber(value, 0);
-  return `${season}|${String(number).toLowerCase()}`;
-}
-
 function mergeEpisodeLists(...lists) {
-  const merged = new Map();
-  lists.forEach((list) => {
-    parseEpisodeList(list).forEach((episode) => merged.set(episodeIdentity(episode), episode));
-  });
-  return Array.from(merged.values());
+  return mergeEpisodeRecords("", ...lists);
 }
 
 function episodeNumber(value, fallback) {
@@ -786,7 +978,7 @@ async function syncCatalog(options = {}) {
   if (typeof context.fetch !== "function") throw new Error("Node 18+ with fetch support is required");
   if (context.apply) await Promise.all(["movies", "series", "episodes"].map((table) => getColumns(context, table)));
   const existing = await loadExisting(context);
-  const source = await loadSourceItems(context, existing, options);
+  const source = dedupeCatalogItems(await loadSourceItems(context, existing, options));
   const report = {
     mode: context.mock ? "mock" : context.apply ? "apply" : "dry-run",
     sourceItems: source.length,
@@ -804,10 +996,12 @@ async function syncCatalog(options = {}) {
       report.invalid += 1;
       continue;
     }
-    const item = await prepareTitle(raw, context);
+    let item = await prepareTitle(raw, context);
     const match = findExisting(item, existing);
-    if (match && (!item.episodes || !item.episodes.length)) item.episodes = match.episodes || [];
-    item.id = match ? match.id : item.id;
+    if (match) {
+      item = mergeCatalogItems(match, item);
+      item.id = match.id;
+    }
     item.isNew = !match;
     if (item.verification.status === "skipped") report.skipped += 1;
     if (context.apply && item.verification.status === "skipped" && !match && !context.allowUnverified) continue;
@@ -981,6 +1175,13 @@ export {
   parseEpisodeList,
   mergeEpisodeLists,
   normalizeEpisodes,
+  itemKey,
+  episodeDedupeKey,
+  mirrorCandidates,
+  mergeMirrorPair,
+  mergeEpisodeRecords,
+  mergeCatalogItems,
+  dedupeCatalogItems,
   syncCatalog,
   runMockVerification
 };
