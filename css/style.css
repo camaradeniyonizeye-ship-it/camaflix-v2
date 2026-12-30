@@ -1563,3 +1563,36 @@ body.tv-mode .poster-card:focus-visible {
   font-size: 0.68rem;
   font-weight: 700;
 }
+
+.footer-social-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.footer-social-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.footer-social-links a:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.footer-social-links .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.about-social-links {
+  margin-top: 12px;
+}

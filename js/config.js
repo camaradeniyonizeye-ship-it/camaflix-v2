@@ -2,6 +2,16 @@
   const config = {
     siteUrl: "https://camaflixfilms.example",
     MEDIA_CDN_URL: "",
+    SOCIAL_LINKS: {
+      youtube: "https://www.youtube.com/@camaflixfilms",
+      tiktok: "https://www.tiktok.com/@camaflixfilms",
+      instagram: "https://www.instagram.com/camaflixfilms",
+      whatsappChannel: "https://whatsapp.com/channel/0029Vb9BtmLHQbS4UHSUlu0b",
+      whatsapp: "https://wa.me/250798373539",
+      telegram: "https://t.me/camaflixmovie",
+      phone: "+250798373539",
+      phoneDisplay: "+250 798 373 539"
+    },
     supabase: {
       url: "https://YOUR-PROJECT-REF.supabase.co",
       anonKey: "YOUR_SUPABASE_ANON_KEY"
