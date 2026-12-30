@@ -83,10 +83,14 @@
     const titles = rawTitles.length && !hasMovies && !hasSeries ? rawTitles : movies.concat(series);
     const suppliedDubbers = asArray(source.abasobanuzi || source.dubbers).map(normalizeDubber);
     const dubbers = suppliedDubbers.length ? suppliedDubbers : deriveDubbers(titles);
+    const interpreters = asArray(source.interpreters).map((group) => Object.assign({}, group, {
+      titles: asArray(group.titles).map((item) => normalizeTitle(item, item && item.type))
+    }));
     return Object.assign({}, source, {
       movies,
       series,
       titles,
+      interpreters,
       abasobanuzi: dubbers
     });
   }
@@ -252,6 +256,41 @@
     writeStorage(config.continueWatchingKey, []);
   }
 
+  function getWatchlist() {
+    const value = readStorage(config.watchlistKey, []);
+    return Array.isArray(value) ? value : [];
+  }
+
+  function isInWatchlist(id, type) {
+    return getWatchlist().some((item) => String(item.id) === String(id) && item.type === type);
+  }
+
+  function toggleWatchlist(item) {
+    if (!item) return getWatchlist();
+    const id = String(item.id || item.slug || "");
+    if (!id) return getWatchlist();
+    const type = item.type === "series" ? "series" : "movie";
+    const list = getWatchlist();
+    const index = list.findIndex((entry) => String(entry.id) === id && entry.type === type);
+    if (index >= 0) {
+      list.splice(index, 1);
+    } else {
+      list.unshift({
+        id,
+        slug: String(item.slug || id),
+        type,
+        title: String(item.title || id),
+        poster: String(item.poster || item.backdrop || ""),
+        year: String(item.year || ""),
+        genre: Array.isArray(item.genre) ? item.genre : [],
+        interpreter: String(item.interpreter || ""),
+        updatedAt: Date.now()
+      });
+    }
+    writeStorage(config.watchlistKey, list);
+    return list;
+  }
+
   window.CamaflixAPI = Object.freeze({
     loadCatalog,
     getTitle,
@@ -262,6 +301,9 @@
     saveProgress: saveContinueWatching,
     removeContinueWatching,
     clearContinueWatching,
+    getWatchlist,
+    isInWatchlist,
+    toggleWatchlist,
     isSupabaseConfigured,
     normalizeCatalog
   });

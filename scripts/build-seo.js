@@ -83,23 +83,35 @@ async function fetchTable(table) {
   return rows;
 }
 
-function deriveDubbers(titles) {
-  const seen = new Set();
-  const dubbers = [];
+function deriveInterpreterGroups(titles) {
+  const groups = new Map();
   titles.forEach((item) => {
     const name = item.interpreter.trim();
+    if (!name) return;
     const key = name.toLowerCase();
-    if (!name || seen.has(key)) return;
-    seen.add(key);
-    dubbers.push({
-      id: key,
-      slug: slugify(name, key),
-      title: name,
-      poster: String(item.dubber_poster || item.interpreter_poster || ""),
-      description: ""
-    });
+    if (!groups.has(key)) {
+      groups.set(key, {
+        id: key,
+        slug: slugify(name, key),
+        name,
+        title: name,
+        count: 0,
+        movieCount: 0,
+        seriesCount: 0,
+        titles: [],
+        poster: String(item.dubber_poster || item.interpreter_poster || "")
+      });
+    }
+    const group = groups.get(key);
+    group.titles.push(item);
+    group.count += 1;
+    if (item.type === "movie") group.movieCount += 1;
+    else group.seriesCount += 1;
+    if (!group.poster && (item.dubber_poster || item.interpreter_poster)) {
+      group.poster = String(item.dubber_poster || item.interpreter_poster);
+    }
   });
-  return dubbers;
+  return Array.from(groups.values()).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function xmlEscape(value) {
@@ -142,12 +154,21 @@ async function main() {
     return item;
   });
   const titles = movies.concat(series);
+  const interpreters = deriveInterpreterGroups(titles);
   const catalog = {
     generatedAt: new Date().toISOString(),
     movies,
     series,
     titles,
-    abasobanuzi: deriveDubbers(titles)
+    interpreters,
+    abasobanuzi: interpreters.map((group) => ({
+      id: group.id,
+      slug: group.slug,
+      title: group.name,
+      poster: group.poster,
+      description: "",
+      count: group.count
+    }))
   };
 
   const today = new Date().toISOString().slice(0, 10);
@@ -162,7 +183,8 @@ async function main() {
     ["privacy.html", "/privacy.html"],
     ["terms.html", "/terms.html"],
     ["dmca.html", "/dmca.html"],
-    ["admin.html", "/admin.html"]
+    ["admin.html", "/admin.html"],
+    ["offline.html", "/offline.html"]
   ];
   const entries = staticPages.map(([file, route]) => sitemapEntry(`${siteUrl}${route}`, today));
   titles.forEach((item) => {

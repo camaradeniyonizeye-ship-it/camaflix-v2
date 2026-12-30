@@ -1,0 +1,53 @@
+{
+  "name": "Camaflix Films",
+  "short_name": "Camaflix",
+  "description": "Agasobanuye Movies & Series in Kinyarwanda.",
+  "lang": "rw",
+  "id": "./",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#08090d",
+  "theme_color": "#08090d",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20512%20512'%3E%3Crect%20width='512'%20height='512'%20rx='96'%20fill='%2308090d'/%3E%3Crect%20x='96'%20y='96'%20width='320'%20height='320'%20rx='64'%20fill='%23e50914'/%3E%3Cpath%20d='M224%20176l128%2080-128%2080z'%20fill='%23fff'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20512%20512'%3E%3Crect%20width='512'%20height='512'%20rx='96'%20fill='%2308090d'/%3E%3Crect%20x='96'%20y='96'%20width='320'%20height='320'%20rx='64'%20fill='%23e50914'/%3E%3Cpath%20d='M224%20176l128%2080-128%2080z'%20fill='%23fff'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Movies",
+      "short_name": "Movies",
+      "url": "./movies.html",
+      "icons": [
+        {
+          "src": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20512%20512'%3E%3Crect%20width='512'%20height='512'%20rx='96'%20fill='%2308090d'/%3E%3Cpath%20d='M224%20176l128%2080-128%2080z'%20fill='%23e50914'/%3E%3C/svg%3E",
+          "sizes": "192x192",
+          "type": "image/svg+xml"
+        }
+      ]
+    },
+    {
+      "name": "Series",
+      "short_name": "Series",
+      "url": "./series.html",
+      "icons": [
+        {
+          "src": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20512%20512'%3E%3Crect%20width='512'%20height='512'%20rx='96'%20fill='%2308090d'/%3E%3Cpath%20d='M224%20176l128%2080-128%2080z'%20fill='%23e50914'/%3E%3C/svg%3E",
+          "sizes": "192x192",
+          "type": "image/svg+xml"
+        }
+      ]
+    }
+  ]
+}

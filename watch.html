@@ -1,26 +1,27 @@
 <!doctype html>
-<html lang="rw">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Komeza Kureba | Camaflix Films</title>
-  <meta name="description" content="Komeza urebe filime cyangwa series z’Agasobanuro by’Kinyarwanda ku Camaflix Films.">
+  <title>Watch Now | Camaflix Films</title>
+  <meta name="description" content="Watch movies or series in Kinyarwanda Agasobanuye on Camaflix Films.">
   <link rel="canonical" href="https://camaflixfilms.example/watch.html" id="canonical-link">
   <meta property="og:type" content="video.movie" id="og-type">
   <meta property="og:site_name" content="Camaflix Films">
-  <meta property="og:locale" content="rw_RW">
-  <meta property="og:title" content="Komeza Kureba | Camaflix Films" id="og-title">
-  <meta property="og:description" content="Komeza urebe filime cyangwa series z’Agasobanuro by’Kinyarwanda." id="og-description">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Watch Now | Camaflix Films" id="og-title">
+  <meta property="og:description" content="Watch movies or series in Kinyarwanda Agasobanuye." id="og-description">
   <meta property="og:url" content="https://camaflixfilms.example/watch.html" id="og-url">
   <meta property="og:image" content="" id="og-image">
   <meta name="theme-color" content="#08090d">
+  <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="css/style.css">
   <script type="application/ld+json" id="video-schema">
   {
     "@context": "https://schema.org",
     "@type": "VideoObject",
     "name": "Camaflix Films",
-    "description": "Filime n’series z’Agasobanuro by’Kinyarwanda.",
+    "description": "Agasobanuye movies and series in Kinyarwanda.",
     "url": "https://camaflixfilms.example/watch.html"
   }
   </script>
@@ -30,27 +31,60 @@
   <script src="js/stream-router.js" defer></script>
   <script src="js/player.js" defer></script>
 </head>
-<body>
-  <a class="skip-link" href="#main-content">Kijyane ku kontane</a>
+<body data-page="watch">
+  <a class="skip-link" href="#main-content">Skip to content</a>
   <div id="site-nav"></div>
   <main id="main-content" class="container page-main">
     <section class="watch-layout" aria-labelledby="watch-title">
       <div class="watch-player-column">
         <div class="video-shell">
-          <video class="video-player" id="video-player" controls playsinline preload="metadata" hidden></video>
+          <video class="video-player" id="video-player" controls playsinline preload="metadata" tabindex="0" hidden></video>
           <iframe class="video-player embed-player" id="embed-player" title="Embedded video player" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen hidden></iframe>
           <div class="player-placeholder" id="player-placeholder">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><use href="#icon-film"></use></svg>
-            <span>Biragururwa...</span>
+            <span>Loading...</span>
           </div>
         </div>
         <p class="player-status" id="player-status" role="status" aria-live="polite"></p>
+        <button class="resume-pill" id="resume-pill" type="button" hidden>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-play"></use></svg>
+          <span class="resume-copy">
+            <span class="resume-banner-label">Resume where you left off</span>
+            <span id="resume-label">Resume at 00:00</span>
+          </span>
+        </button>
         <div class="watch-actions">
+          <button class="button button-ghost" id="watchlist-button" type="button" aria-pressed="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-bookmark"></use></svg>
+            <span>My Watchlist</span>
+          </button>
           <button class="button button-gold" id="download-button" type="button">Download</button>
+          <a class="button button-ghost share-button" id="whatsapp-share" href="#" target="_blank" rel="noopener">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-whatsapp"></use></svg>
+            WhatsApp
+          </a>
+          <button class="button button-ghost share-button" id="copy-link" type="button">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-copy"></use></svg>
+            Copy Link
+          </button>
+        </div>
+        <div class="cinema-controls" aria-label="Cinema controls">
+          <div class="field">
+            <label for="playback-speed">Speed</label>
+            <select class="select" id="playback-speed">
+              <option value="0.75">0.75x</option>
+              <option value="1" selected>1x</option>
+              <option value="1.25">1.25x</option>
+              <option value="1.5">1.5x</option>
+            </select>
+          </div>
+          <button class="button button-ghost" id="pip-button" type="button">PiP</button>
+          <button class="button button-ghost" id="data-saver-button" type="button" aria-pressed="false">Data Saver</button>
+          <button class="button button-ghost" id="theater-button" type="button" aria-pressed="false">Theater Mode</button>
         </div>
         <div class="watch-info">
           <p class="hero-kicker" id="watch-type">Camaflix Films</p>
-          <h1 id="watch-title">Komeza Kureba</h1>
+          <h1 id="watch-title">Watch Now</h1>
           <p class="watch-meta" id="watch-meta"></p>
           <p class="watch-description" id="watch-description"></p>
         </div>
@@ -77,6 +111,19 @@
         <div class="related-grid" id="related-grid"></div>
       </aside>
     </section>
+    <aside class="next-episode-card" id="next-episode-card" aria-live="polite" hidden>
+      <div class="section-heading">
+        <div>
+          <p class="hero-kicker">Next Episode</p>
+          <h2 id="next-episode-title"></h2>
+        </div>
+        <span class="next-episode-countdown" id="next-episode-countdown">5</span>
+      </div>
+      <div class="next-episode-actions">
+        <button class="button button-primary" id="next-episode-play" type="button">Play Next</button>
+        <button class="button button-ghost" id="next-episode-cancel" type="button">Cancel</button>
+      </div>
+    </aside>
   </main>
 </body>
 </html>

@@ -1,14 +1,7 @@
 (function () {
+  const config = window.CAMAFLIX_CONFIG || {};
   const externalHosts = ["mediafire.com", "google.com", "mega.nz"];
   const embedHosts = ["youtube.com", "youtu.be", "dailymotion.com", "vimeo.com", "vk.com", "ok.ru"];
-
-  if (!window.CamaflixMediaResolver) {
-    window.CamaflixMediaResolver = {
-      resolve(rawUrl) {
-        return rawUrl;
-      }
-    };
-  }
 
   function parseUrl(rawUrl) {
     try {
@@ -46,13 +39,36 @@
     return { kind: "unknown", url: url.toString(), hostname };
   }
 
+  function applyMediaCdn(rawUrl) {
+    const cdnUrl = config.MEDIA_CDN_URL || config.mediaCdnUrl || "";
+    const base = cdnUrl ? String(cdnUrl).replace(/\/+$/, "") : "";
+    const raw = String(rawUrl || "");
+    if (!base || !raw || isExternalFileHost(raw) || classify(raw).kind === "embed") return raw;
+    const parsed = parseUrl(raw);
+    if (!parsed) return raw;
+    const isAbsolute = /^[a-z][a-z0-9+.-]*:/i.test(raw);
+    if (isAbsolute && parsed.origin !== window.location.origin) return raw;
+    return `${base}${parsed.pathname}${parsed.search}`;
+  }
+
+  if (!window.CamaflixMediaResolver) {
+    const hook = (rawUrl) => applyMediaCdn(rawUrl);
+    hook.resolve = (rawUrl) => applyMediaCdn(rawUrl);
+    window.CamaflixMediaResolver = hook;
+  }
+
   async function resolve(rawUrl, context) {
+    if (isExternalFileHost(rawUrl) || classify(rawUrl).kind === "embed") return rawUrl;
+    const settings = context || {};
+    const purpose = settings.mode === "download" || settings.purpose === "download" ? "download" : "stream";
     const resolver = window.CamaflixMediaResolver;
-    if (resolver && typeof resolver.resolve === "function") {
-      const resolved = await resolver.resolve(rawUrl, context || {});
-      return resolved || rawUrl;
+    let resolved;
+    if (typeof resolver === "function") {
+      resolved = await resolver(rawUrl, purpose);
+    } else if (resolver && typeof resolver.resolve === "function") {
+      resolved = await resolver.resolve(rawUrl, { ...settings, purpose });
     }
-    return rawUrl;
+    return resolved || applyMediaCdn(rawUrl);
   }
 
   function createExternalLink(rawUrl, label, className) {

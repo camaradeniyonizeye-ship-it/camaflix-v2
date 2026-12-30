@@ -1,18 +1,19 @@
 <!doctype html>
-<html lang="rw">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Camaflix Films | Filime n’Series z’Agasobanuro</title>
-  <meta name="description" content="Reba filime n’series z’Agasobanuro by’Kinyarwanda ku Camaflix Films. Shakisha amateka, reba Trending, Top 10, New Episodes n’Abasobanuzi.">
+  <title>Camaflix Films | Agasobanuye Movies & Series</title>
+  <meta name="description" content="Watch Agasobanuye movies and series in Kinyarwanda on Camaflix Films. Search titles, Trending, Top 10, New Episodes, and Abasobanuzi.">
   <link rel="canonical" href="https://camaflixfilms.example/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Camaflix Films">
-  <meta property="og:locale" content="rw_RW">
-  <meta property="og:title" content="Camaflix Films | Filime n’Series z’Agasobanuro">
-  <meta property="og:description" content="Filime n’series z’Agasobanuro by’Kinyarwanda, biri ahiswe neza ku mutindu wacu.">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Camaflix Films | Agasobanuye Movies & Series">
+  <meta property="og:description" content="Agasobanuye movies and series in Kinyarwanda, all in one clean catalog.">
   <meta property="og:url" content="https://camaflixfilms.example/">
   <meta name="theme-color" content="#08090d">
+  <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="css/style.css">
   <script type="application/ld+json">
   {
@@ -20,7 +21,7 @@
     "@type": "WebSite",
     "name": "Camaflix Films",
     "url": "https://camaflixfilms.example/",
-    "inLanguage": "rw",
+    "inLanguage": "en",
     "potentialSearchAction": {
       "@type": "SearchAction",
       "target": {
@@ -37,33 +38,33 @@
   <script src="js/app.js" defer></script>
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Kijyane ku kontane</a>
+  <a class="skip-link" href="#main-content">Skip to content</a>
   <div id="site-nav"></div>
   <main id="main-content">
     <noscript>
-      <p class="empty-state container">Ukeneye kurunganya JavaScript kugira ngo urebe catalog ya Camaflix.</p>
+      <p class="empty-state container">JavaScript is required to browse the Camaflix catalog.</p>
     </noscript>
     <section class="hero container" aria-labelledby="hero-title">
       <div class="hero-panel">
         <div class="hero-copy" id="hero-copy">
           <p class="hero-kicker">Camaflix Films</p>
-          <h1 class="hero-title" id="hero-title">Filime n’Series z’Agasobanuro</h1>
-          <p class="hero-description" id="hero-description">Komeza urebe amateka mashya, filime zikunze cyane n’ibikorwa by’Abasobanuzi ba Kinyarwanda.</p>
+          <h1 class="hero-title" id="hero-title">Agasobanuye Movies & Series</h1>
+          <p class="hero-description" id="hero-description">Watch the latest releases, popular movies, and Abasobanuzi productions in Kinyarwanda.</p>
           <div class="hero-actions">
             <a class="button button-primary" id="hero-watch" href="movies.html">
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-play"></use></svg>
-              <span id="hero-watch-label">Komeza Kureba</span>
+              <span id="hero-watch-label">Watch Now</span>
             </a>
             <a class="button button-ghost" href="#catalog">
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-search"></use></svg>
-              Shakisha
+              Search
             </a>
           </div>
         </div>
-        <div class="hero-fan" id="hero-fan" aria-label="Amateka ahamuye">
+        <div class="hero-fan" id="hero-fan" aria-label="Featured titles">
           <div class="hero-poster poster-fallback">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><use href="#icon-film"></use></svg>
-            <span>Filime</span>
+            <span>Movies</span>
           </div>
           <div class="hero-poster poster-fallback">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><use href="#icon-tv"></use></svg>
@@ -86,10 +87,17 @@
       </div>
     </section>
 
+    <section class="content-section container" id="watchlist-section" aria-labelledby="watchlist-heading" hidden>
+      <div class="section-heading">
+        <h2 id="watchlist-heading">My Watchlist</h2>
+      </div>
+      <div class="media-row" id="watchlist-row"></div>
+    </section>
+
     <section class="content-section container" aria-labelledby="trending-heading">
       <div class="section-heading">
         <h2 id="trending-heading">Trending</h2>
-        <a href="#catalog">Reba byose</a>
+        <a href="#catalog">View all</a>
       </div>
       <div class="media-row" id="trending-row">
         <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
@@ -99,7 +107,7 @@
     <section class="content-section container" aria-labelledby="top-ten-heading">
       <div class="section-heading">
         <h2 id="top-ten-heading">Top 10</h2>
-        <a href="#catalog">Reba byose</a>
+        <a href="#catalog">View all</a>
       </div>
       <div class="media-row" id="top-ten-row">
         <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
@@ -109,7 +117,7 @@
     <section class="content-section container" aria-labelledby="new-series-heading">
       <div class="section-heading">
         <h2 id="new-series-heading">New Series</h2>
-        <a href="series.html">Reba byose</a>
+        <a href="series.html">View all</a>
       </div>
       <div class="media-row" id="new-series-row">
         <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
@@ -119,7 +127,7 @@
     <section class="content-section container" aria-labelledby="new-movies-heading">
       <div class="section-heading">
         <h2 id="new-movies-heading">New Movies</h2>
-        <a href="movies.html">Reba byose</a>
+        <a href="movies.html">View all</a>
       </div>
       <div class="media-row" id="new-movies-row">
         <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
@@ -137,37 +145,52 @@
 
     <section class="content-section container" id="catalog" aria-labelledby="catalog-heading">
       <div class="section-heading">
-        <h2 id="catalog-heading">Shakisha Catalog</h2>
+        <h2 id="catalog-heading">Search Catalog</h2>
       </div>
       <div class="catalog-controls" aria-label="Filter catalog">
         <div class="field">
-          <label for="catalog-search">Shakisha</label>
-          <input class="input" id="catalog-search" type="search" placeholder="Shakisha umuti, umubano cyangwa umusobanuzi..." autocomplete="off">
+          <label for="catalog-search">Search</label>
+          <input class="input" id="catalog-search" type="search" placeholder="Search by title, genre, or Umusobanuzi..." autocomplete="off">
         </div>
         <div class="field">
           <label for="genre-filter">Genre</label>
           <select class="select" id="genre-filter">
-            <option value="">Genere byose</option>
+            <option value="">All genres</option>
           </select>
         </div>
         <div class="field">
-          <label for="type-filter">Ubwoko</label>
+          <label for="type-filter">Type</label>
           <select class="select" id="type-filter">
-            <option value="">Filime n’Series</option>
-            <option value="movie">Filime</option>
+            <option value="">Movies & Series</option>
+            <option value="movie">Movies</option>
             <option value="series">Series</option>
           </select>
         </div>
-        <button class="button button-ghost" id="clear-filters" type="button">Buriduka</button>
+        <button class="button button-ghost" id="clear-filters" type="button">Reset</button>
       </div>
       <div class="catalog-toolbar">
-        <p class="catalog-count" id="catalog-count" aria-live="polite">Biragururwa...</p>
+        <p class="catalog-count" id="catalog-count" aria-live="polite">Loading...</p>
       </div>
       <div class="catalog-grid" id="catalog-grid">
         <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
         <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
       </div>
     </section>
+    <div class="drawer" id="dubber-drawer" hidden>
+      <div class="drawer-backdrop" data-close-drawer></div>
+      <section class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="dubber-drawer-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="dubber-drawer-title">Abasobanuzi</h2>
+            <p class="catalog-count" id="dubber-drawer-count"></p>
+          </div>
+          <button class="icon-button" id="close-dubber-drawer" type="button" aria-label="Close">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-close"></use></svg>
+          </button>
+        </div>
+        <div class="catalog-grid" id="dubber-drawer-grid"></div>
+      </section>
+    </div>
   </main>
 </body>
 </html>

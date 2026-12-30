@@ -8,7 +8,11 @@
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
     play: '<path d="m8 5 11 7-11 7Z" fill="currentColor" stroke="none"/>',
-    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>'
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    bookmark: '<path d="M6 3h12v18l-6-4-6 4Z"/>',
+    download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
+    whatsapp: '<path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8 8c0 4 3 7 7 7l1-2-3-1-1 1c-1.5-.5-2.5-1.5-3-3l1-1-1-3Z"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'
   };
 
   function icon(name, className) {
@@ -26,20 +30,23 @@
   function navbarMarkup() {
     return `
       <header class="site-header">
-        <nav class="navbar container" aria-label="Navigation ya mbere">
-          <a class="brand" href="index.html" data-page="index" aria-label="Camaflix Films - Ahabanza">
+        <nav class="navbar container" aria-label="Primary navigation">
+          <a class="brand" href="index.html" data-page="index" aria-label="Camaflix Films - Home">
             <span class="brand-mark">${icon("film")}</span>
             <span>Camaflix <strong>Films</strong></span>
           </a>
           <div class="nav-links">
-            <a class="nav-link" href="index.html" data-page="index">Ahabanza</a>
-            <a class="nav-link" href="movies.html" data-page="movies">Filime</a>
+            <a class="nav-link" href="index.html" data-page="index">Home</a>
+            <a class="nav-link" href="movies.html" data-page="movies">Movies</a>
             <a class="nav-link" href="series.html" data-page="series">Series</a>
             <a class="nav-link" href="index.html#abasobanuzi" data-page="abasobanuzi">Abasobanuzi</a>
           </div>
           <div class="nav-actions">
-            <button class="icon-button" type="button" data-action="search" aria-label="Shakisha">${icon("search")}</button>
-            <button class="tv-toggle" id="tv-mode-toggle" type="button" aria-pressed="false" aria-label="Flip TV Mode">
+            <button class="tv-toggle install-button" id="install-app-nav" type="button" aria-label="Install App" title="Install App" hidden>
+              ${icon("download")}<span class="install-label">Install App</span>
+            </button>
+            <button class="icon-button" type="button" data-action="search" aria-label="Search">${icon("search")}</button>
+            <button class="tv-toggle" id="tv-mode-toggle" type="button" aria-pressed="false" aria-label="Toggle TV Mode">
               ${icon("tv")}<span class="tv-label">TV Mode</span>
             </button>
           </div>
@@ -53,25 +60,25 @@
         <div class="modal-backdrop" data-close="search"></div>
         <section class="search-dialog" role="dialog" aria-modal="true" aria-labelledby="search-title">
           <div class="search-dialog-header">
-            <h2 id="search-title">Shakisha Camaflix</h2>
-            <button class="icon-button" type="button" data-close="search" aria-label="Funga">${icon("close")}</button>
+            <h2 id="search-title">Search Camaflix</h2>
+            <button class="icon-button" type="button" data-close="search" aria-label="Close">${icon("close")}</button>
           </div>
           <form class="search-form" id="global-search-form" role="search">
-            <label class="sr-only" for="global-search">Shakisha filime cyangwa series</label>
-            <input class="input" id="global-search" name="search" type="search" placeholder="Shakisha filime, series, umubano..." autocomplete="off">
-            <button class="button button-primary" type="submit">${icon("search")} Shakisha</button>
+            <label class="sr-only" for="global-search">Search movies or series</label>
+            <input class="input" id="global-search" name="search" type="search" placeholder="Search movies, series, or Umusobanuzi..." autocomplete="off">
+            <button class="button button-primary" type="submit">${icon("search")} Search</button>
           </form>
-          <p class="search-hint">Tanga “/” kugira ngo uvore ubushakisha bilo.</p>
+          <p class="search-hint">Press “/” to open search.</p>
         </section>
       </div>`;
   }
 
   function bottomNavMarkup() {
     return `
-      <nav class="bottom-nav" aria-label="Navigation ya mouse">
-        <a class="bottom-link" href="index.html" data-page="index">${icon("home")}<span>Ahabanza</span></a>
-        <a class="bottom-link" href="movies.html" data-page="movies">${icon("film")}<span>Filime</span></a>
-        <button class="bottom-link bottom-button" type="button" data-action="search">${icon("search")}<span>Shakisha</span></button>
+      <nav class="bottom-nav" aria-label="Mobile navigation">
+        <a class="bottom-link" href="index.html" data-page="index">${icon("home")}<span>Home</span></a>
+        <a class="bottom-link" href="movies.html" data-page="movies">${icon("film")}<span>Movies</span></a>
+        <button class="bottom-link bottom-button" type="button" data-action="search">${icon("search")}<span>Search</span></button>
         <a class="bottom-link" href="series.html" data-page="series">${icon("tv")}<span>Series</span></a>
         <a class="bottom-link" href="index.html#abasobanuzi" data-page="abasobanuzi">${icon("users")}<span>Abasobanuzi</span></a>
       </nav>`;
@@ -84,15 +91,15 @@
           <div class="footer-grid">
             <div class="footer-brand">
               <a class="brand" href="index.html">${icon("film")}<span>Camaflix <strong>Films</strong></span></a>
-              <p>Filime n’ibikorwa by’Agasobanuro by’Kinyarwanda, biri ahiswe neza ku mutindu wacu.</p>
+              <p>Agasobanuye movies and series in Kinyarwanda, all in one clean catalog.</p>
             </div>
             <div class="footer-column">
-              <h2>Reba</h2>
+              <h2>Watch</h2>
               <ul class="footer-links">
-                <li><a href="index.html">Ahabanza</a></li>
-                <li><a href="movies.html">Filime</a></li>
+                <li><a href="index.html">Home</a></li>
+                <li><a href="movies.html">Movies</a></li>
                 <li><a href="series.html">Series</a></li>
-                <li><a href="watch.html">Komeza Kureba</a></li>
+                <li><a href="watch.html">Watch Now</a></li>
                 <li><a href="index.html#abasobanuzi">Abasobanuzi</a></li>
               </ul>
             </div>
@@ -114,7 +121,10 @@
               </ul>
             </div>
           </div>
-          <p class="footer-bottom">&copy; ${new Date().getFullYear()} Camaflix Films. Amahinzi yose afashwe.</p>
+          <p class="footer-bottom">&copy; ${new Date().getFullYear()} Camaflix Films. All rights reserved.<br>Ushaka Kwamamaza Hamagara +250 798373539</p>
+          <div class="footer-install">
+            <button class="button button-gold" id="install-app-footer" type="button" hidden>${icon("download")} Install App</button>
+          </div>
         </div>
       </footer>`;
   }
@@ -141,6 +151,44 @@
     document.body.insertAdjacentHTML("afterbegin", spriteMarkup());
     document.body.insertAdjacentHTML("beforeend", searchModalMarkup() + bottomNavMarkup() + footerMarkup());
     markCurrentPage();
+
+    const installButtons = Array.from(document.querySelectorAll("#install-app-nav, #install-app-footer"));
+    let deferredInstallPrompt = null;
+
+    function hideInstallButtons() {
+      installButtons.forEach((button) => {
+        button.hidden = true;
+      });
+    }
+
+    window.addEventListener("beforeinstallprompt", (event) => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      installButtons.forEach((button) => {
+        button.hidden = false;
+      });
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      hideInstallButtons();
+    });
+
+    installButtons.forEach((button) => button.addEventListener("click", async () => {
+      if (!deferredInstallPrompt) return;
+      try {
+        await deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+      } catch (error) {
+        return;
+      }
+      deferredInstallPrompt = null;
+      hideInstallButtons();
+    }));
+
+    if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
+      navigator.serviceWorker.register("sw.js").catch(() => undefined);
+    }
 
     const modal = document.querySelector("#search-modal");
     const searchInput = document.querySelector("#global-search");

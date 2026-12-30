@@ -1336,3 +1336,230 @@ body.tv-mode .poster-card:focus-visible {
     grid-column: 1 / -1;
   }
 }
+
+.install-button {
+  width: 40px;
+  padding: 0;
+}
+
+.install-label {
+  display: none;
+}
+
+.footer-install {
+  margin-top: 16px;
+}
+
+.offline-card {
+  max-width: 640px;
+  margin: 40px auto;
+  text-align: center;
+}
+
+.offline-icon {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 12px;
+  color: var(--gold);
+}
+
+.offline-card h1 {
+  margin-bottom: 10px;
+}
+
+.offline-card p {
+  color: var(--muted);
+}
+
+.poster-card-wrap {
+  position: relative;
+}
+
+.watchlist-button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  background: rgba(8, 9, 13, 0.78);
+  color: #fff;
+  cursor: pointer;
+}
+
+.watchlist-button .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.watchlist-button-active {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.dubber-card {
+  display: block;
+  cursor: pointer;
+}
+
+.dubber-card:hover {
+  border-color: var(--gold);
+}
+
+.drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: end center;
+  padding: 16px;
+}
+
+.drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(6px);
+}
+
+.drawer-panel {
+  position: relative;
+  width: min(100%, 900px);
+  max-height: 85vh;
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+}
+
+.drawer-panel .catalog-grid {
+  margin-top: 14px;
+}
+
+.resume-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 9px 14px;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--gold);
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.next-episode-card {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--bottom-nav) + 16px);
+  z-index: 70;
+  width: min(360px, calc(100% - 32px));
+  padding: 16px;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-radius: 16px;
+  background: rgba(22, 25, 34, 0.78);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+
+.next-episode-card h2 {
+  margin: 4px 0;
+  font-size: 1rem;
+}
+
+.next-episode-countdown {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--gold);
+  color: #171008;
+  font-weight: 900;
+}
+
+.next-episode-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.cinema-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.theater-mode {
+  background: #000;
+}
+
+.theater-mode .site-header,
+.theater-mode .bottom-nav {
+  background: #000;
+}
+
+.theater-mode .watch-related,
+.theater-mode .watch-section,
+.theater-mode .watch-info {
+  opacity: 0.25;
+}
+
+.theater-mode .video-shell {
+  box-shadow: 0 0 90px rgba(0, 0, 0, 0.95);
+}
+
+.share-button .icon {
+  width: 18px;
+  height: 18px;
+}
+
+@media (min-width: 768px) {
+  .install-label {
+    display: inline;
+  }
+
+  .install-button {
+    width: auto;
+    padding: 0 13px;
+  }
+
+  .next-episode-card {
+    right: 24px;
+    bottom: 24px;
+  }
+
+  .cinema-controls {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .drawer {
+    place-items: center;
+  }
+}
+
+.resume-copy {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+
+.resume-banner-label {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+}

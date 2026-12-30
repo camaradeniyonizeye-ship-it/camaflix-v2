@@ -57,28 +57,36 @@
     function posterMarkup(item, fallbackIcon) {
       const url = safeUrl(item.poster || item.backdrop);
       const title = escapeHTML(item.title || item.name || "Camaflix Films");
-      if (url) return `<img src="${escapeHTML(url)}" alt="${title}" loading="lazy">`;
+      if (url) return `<img src="${escapeHTML(url)}" alt="${title}" loading="lazy" decoding="async">`;
       return `<span class="poster-fallback">${icon(fallbackIcon || "film")}<span>${title}</span></span>`;
+    }
+
+    function bookmarkButton(item) {
+      const saved = api.isInWatchlist(item.id, item.type);
+      return `<button class="watchlist-button${saved ? " watchlist-button-active" : ""}" type="button" data-watchlist-id="${escapeHTML(item.id)}" data-watchlist-type="${item.type}" aria-pressed="${saved}" aria-label="${saved ? "Remove from" : "Add to"} My Watchlist">${icon("bookmark")}</button>`;
     }
 
     function titleCard(item, options) {
       const settings = options || {};
       const href = watchHref(item);
       const title = escapeHTML(item.title);
-      const rank = settings.rank ? `<span class="rank-badge">${escapeHTML(settings.rank)}</span>` : "";
+      const rank = settings.rank ? `<span class="rank-badge">#${escapeHTML(settings.rank)}</span>` : "";
       const progressValue = settings.progress === undefined ? null : Math.max(0, Math.min(100, Number(settings.progress) || 0));
       const progress = progressValue === null ? "" : `<span class="progress-track"><span style="width:${progressValue}%"></span></span>`;
       const overlay = progressValue === null ? `<span class="play-overlay">${icon("play")}</span>` : "";
       const genre = Array.isArray(item.genre) && item.genre.length ? item.genre[0] : "";
-      const meta = [item.year, genre || (item.type === "series" ? "Series" : "Filime")].filter(Boolean).join(" · ");
+      const meta = [item.year, genre || (item.type === "series" ? "Series" : "Movies")].filter(Boolean).join(" · ");
       return `
         <article class="media-card">
-          <a class="poster-card" href="${href}" aria-label="Komeza urebe ${title}">
-            ${rank}
-            ${posterMarkup(item)}
-            ${progress}
-            ${overlay}
-          </a>
+          <div class="poster-card-wrap">
+            <a class="poster-card" href="${href}" aria-label="Watch ${title}">
+              ${rank}
+              ${posterMarkup(item)}
+              ${progress}
+              ${overlay}
+            </a>
+            ${bookmarkButton(item)}
+          </div>
           <div class="card-body">
             <h3 class="card-title"><a href="${href}">${title}</a></h3>
             <p class="card-meta">${escapeHTML(meta)}</p>
@@ -127,7 +135,7 @@
         if (count) count.textContent = `${shown.length} / ${filtered.length}`;
         grid.innerHTML = shown.length
           ? shown.map((item) => titleCard(item)).join("")
-          : '<p class="empty-state">Nta cyo ushakisha cyabonetse. Ongera ubushakisha.</p>';
+          : '<p class="empty-state">No matching titles found. Try another search.</p>';
         if (loadMore) {
           loadMore.hidden = shown.length >= filtered.length;
           loadMore.textContent = `Load More (${filtered.length - shown.length})`;
@@ -177,14 +185,14 @@
           const genres = Array.from(new Set(items.flatMap((item) => item.genre || []))).sort((a, b) => a.localeCompare(b));
           const years = Array.from(new Set(items.map((item) => String(item.year)).filter(Boolean))).sort((a, b) => b.localeCompare(a));
           const interpreters = Array.from(new Set(items.map((item) => item.interpreter).filter(Boolean))).sort((a, b) => a.localeCompare(b));
-          fillSelect(genre, genres, "Genere byose");
-          fillSelect(year, years, "Imyaka yose");
-          fillSelect(interpreter, interpreters, "Abasobanuzi bose");
+          fillSelect(genre, genres, "All genres");
+          fillSelect(year, years, "All years");
+          fillSelect(interpreter, interpreters, "All Abasobanuzi");
           render();
         })
         .catch(() => {
-          if (count) count.textContent = "Catalog ntiyiboneka";
-          if (grid) grid.innerHTML = '<p class="empty-state">Catalog ntiyiboneka ubu. Ongera uyongere ubugenzura vuba.</p>';
+          if (count) count.textContent = "Catalog unavailable";
+          if (grid) grid.innerHTML = '<p class="empty-state">The catalog is unavailable right now. Please try again shortly.</p>';
         });
     }
 
@@ -192,7 +200,7 @@
       const row = document.getElementById(id);
       if (!row) return;
       if (!items.length) {
-        row.innerHTML = `<p class="empty-state">${escapeHTML(emptyMessage || "Tamuna ibikorwa byo hese.")}</p>`;
+        row.innerHTML = `<p class="empty-state">${escapeHTML(emptyMessage || "No titles available yet.")}</p>`;
         return;
       }
       row.innerHTML = items.map((item, index) => titleCard(item, getOptions ? getOptions(item, index) : {})).join("");
@@ -210,14 +218,14 @@
       const posters = source.map((item) => `<div class="hero-poster">${posterMarkup(item)}</div>`);
       while (posters.length < 3) {
         const index = posters.length;
-        posters.push(index === 0 ? placeholderPoster("Filime", "film") : index === 1 ? placeholderPoster("Series", "tv") : placeholderPoster("Abasobanuzi", "users"));
+        posters.push(index === 0 ? placeholderPoster("Movies", "film") : index === 1 ? placeholderPoster("Series", "tv") : placeholderPoster("Abasobanuzi", "users"));
       }
       elements.heroFan.innerHTML = posters.join("");
       if (!source.length) return;
       const primary = source[0];
       if (elements.heroTitle) elements.heroTitle.textContent = primary.title;
       if (elements.heroDescription) {
-        elements.heroDescription.textContent = primary.description || "Komeza urebe amateka mashya n’ibikorwa by’Agasobanuro by’Kinyarwanda.";
+        elements.heroDescription.textContent = primary.description || "Watch the latest Kinyarwanda Agasobanuye titles.";
       }
       if (elements.heroWatch) elements.heroWatch.href = watchHref(primary);
     }
@@ -226,6 +234,60 @@
       const yearDifference = Number(b.year || 0) - Number(a.year || 0);
       if (yearDifference) return yearDifference;
       return String(b.created_at || "").localeCompare(String(a.created_at || ""));
+    }
+
+    function renderWatchlist() {
+      const section = document.querySelector("#watchlist-section");
+      const watchlist = api.getWatchlist();
+      if (section) section.hidden = !watchlist.length;
+      renderRow("watchlist-row", watchlist, null, "Nothing here yet.");
+    }
+
+    function refreshWatchlistButtons() {
+      document.querySelectorAll("[data-watchlist-id]").forEach((button) => {
+        const saved = api.isInWatchlist(button.dataset.watchlistId, button.dataset.watchlistType);
+        button.classList.toggle("watchlist-button-active", saved);
+        button.setAttribute("aria-pressed", String(saved));
+      });
+    }
+
+    function findWatchlistItem(id, type) {
+      return state.catalog.titles.find((item) => String(item.id) === String(id) && item.type === type)
+        || api.getWatchlist().find((item) => String(item.id) === String(id) && item.type === type)
+        || api.getContinueWatching().find((item) => String(item.id) === String(id) && item.type === type)
+        || { id, type, title: String(id) };
+    }
+
+    function openDubberDrawer(name) {
+      const drawer = document.querySelector("#dubber-drawer");
+      if (!drawer) return;
+      const group = (state.catalog.interpreters || []).find((entry) => entry.name === name || entry.title === name);
+      const items = group && Array.isArray(group.titles)
+        ? group.titles
+        : state.catalog.titles.filter((item) => item.interpreter === name);
+      const title = document.querySelector("#dubber-drawer-title");
+      const count = document.querySelector("#dubber-drawer-count");
+      const grid = document.querySelector("#dubber-drawer-grid");
+      const movies = items.filter((item) => item.type === "movie").length;
+      const series = items.filter((item) => item.type === "series").length;
+      if (title) title.textContent = name;
+      if (count) count.textContent = `${items.length} titles · ${movies} Movies · ${series} Series`;
+      if (grid) {
+        grid.innerHTML = items.length
+          ? items.map((item) => titleCard(item)).join("")
+          : '<p class="empty-state">No titles available.</p>';
+      }
+      drawer.hidden = false;
+      document.body.classList.add("modal-open");
+      const close = document.querySelector("#close-dubber-drawer");
+      if (close) close.focus();
+    }
+
+    function closeDubberDrawer() {
+      const drawer = document.querySelector("#dubber-drawer");
+      if (!drawer || drawer.hidden) return;
+      drawer.hidden = true;
+      document.body.classList.remove("modal-open");
     }
 
     function renderRows() {
@@ -246,11 +308,12 @@
       const newSeries = state.catalog.series.slice().sort(newestFirst).slice(0, 12);
       const newMovies = state.catalog.movies.slice().sort(newestFirst).slice(0, 12);
 
-      renderRow("continue-row", continueItems, (item) => ({ progress: item.progress }), "Ntanamo birimo. Tangira urebe filime cyangwa series.");
-      renderRow("trending-row", trending, null, "Trending ntiyabonetse hese.");
-      renderRow("top-ten-row", topTen, (item) => ({ rank: item._rank }), "Top 10 nzashiraho vuba.");
-      renderRow("new-series-row", newSeries, null, "New Series nzashiraho vuba.");
-      renderRow("new-movies-row", newMovies, null, "New Movies nzashiraho vuba.");
+      renderRow("continue-row", continueItems, (item) => ({ progress: item.progress }), "Nothing here yet. Start watching a movie or series.");
+      renderRow("trending-row", trending, null, "Trending is not available yet.");
+      renderRow("top-ten-row", topTen, (item) => ({ rank: item._rank }), "Top 10 is coming soon.");
+      renderRow("new-series-row", newSeries, null, "New Series is coming soon.");
+      renderRow("new-movies-row", newMovies, null, "New Movies is coming soon.");
+      renderWatchlist();
     }
 
     function renderDubbers() {
@@ -258,23 +321,23 @@
       if (!grid) return;
       const dubbers = state.catalog.abasobanuzi || [];
       if (!dubbers.length) {
-        grid.innerHTML = '<p class="empty-state">Abasobanuzi nzashiraho vuba.</p>';
+        grid.innerHTML = '<p class="empty-state">Abasobanuzi are coming soon.</p>';
         return;
       }
       grid.innerHTML = dubbers.map((dubber) => `
-        <article class="dubber-card">
+        <a class="dubber-card" href="#dubber-drawer" data-dubber="${escapeHTML(dubber.title)}">
           <div class="poster-card">${posterMarkup(dubber, "users")}</div>
           <div class="dubber-info">
             <h3>${escapeHTML(dubber.title)}</h3>
-            <p>Abasobanuzi</p>
+            <p>Abasobanuzi${dubber.count ? ` · ${escapeHTML(dubber.count)} titles` : ""}</p>
           </div>
-        </article>`).join("");
+        </a>`).join("");
     }
 
     function populateGenres() {
       if (!elements.genreFilter) return;
       const genres = Array.from(new Set(state.catalog.titles.flatMap((item) => item.genre || []))).sort((a, b) => a.localeCompare(b));
-      elements.genreFilter.innerHTML = '<option value="">Genere byose</option>' + genres.map((genre) => `<option value="${escapeHTML(genre)}">${escapeHTML(genre)}</option>`).join("");
+      elements.genreFilter.innerHTML = '<option value="">All genres</option>' + genres.map((genre) => `<option value="${escapeHTML(genre)}">${escapeHTML(genre)}</option>`).join("");
       elements.genreFilter.value = state.genre;
     }
 
@@ -293,15 +356,15 @@
       if (elements.catalogCount) elements.catalogCount.textContent = `${filtered.length} byerekewe`;
       elements.catalogGrid.innerHTML = filtered.length
         ? filtered.map((item) => titleCard(item)).join("")
-        : '<p class="empty-state">Nta cyo ushakisha cyabonetse. Ongera ubushakisha.</p>';
+        : '<p class="empty-state">No matching titles found. Try another search.</p>';
     }
 
     function showLoadError() {
-      const message = "Catalog ntiyiboneka ubu. Ongera uyongere ubugenzura vuba.";
+      const message = "The catalog is unavailable right now. Please try again shortly.";
       ["continue-row", "trending-row", "top-ten-row", "new-series-row", "new-movies-row"].forEach((id) => renderRow(id, [], null, message));
       const dubberGrid = document.querySelector("#dubber-grid");
       if (dubberGrid) dubberGrid.innerHTML = `<p class="empty-state">${message}</p>`;
-      if (elements.catalogCount) elements.catalogCount.textContent = "Catalog ntiyiboneka";
+      if (elements.catalogCount) elements.catalogCount.textContent = "Catalog unavailable";
       if (elements.catalogGrid) elements.catalogGrid.innerHTML = `<p class="empty-state">${message}</p>`;
     }
 
@@ -342,6 +405,33 @@
       state.query = event.detail && event.detail.query ? event.detail.query : "";
       if (elements.catalogSearch) elements.catalogSearch.value = state.query;
       renderCatalog();
+    });
+
+    document.addEventListener("click", (event) => {
+      const watchlistButton = event.target.closest("[data-watchlist-id]");
+      if (watchlistButton) {
+        event.preventDefault();
+        event.stopPropagation();
+        api.toggleWatchlist(findWatchlistItem(watchlistButton.dataset.watchlistId, watchlistButton.dataset.watchlistType));
+        refreshWatchlistButtons();
+        renderWatchlist();
+        return;
+      }
+      const dubber = event.target.closest("[data-dubber]");
+      if (dubber) {
+        event.preventDefault();
+        openDubberDrawer(dubber.dataset.dubber);
+        return;
+      }
+      if (event.target.closest("[data-close-drawer]") || event.target.closest("#close-dubber-drawer")) {
+        closeDubberDrawer();
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      const drawer = document.querySelector("#dubber-drawer");
+      if (drawer && !drawer.hidden) closeDubberDrawer();
     });
 
     const initialSearch = new URLSearchParams(window.location.search).get("search");

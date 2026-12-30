@@ -1,6 +1,7 @@
 (function () {
   const config = {
     siteUrl: "https://camaflixfilms.example",
+    MEDIA_CDN_URL: "",
     supabase: {
       url: "https://YOUR-PROJECT-REF.supabase.co",
       anonKey: "YOUR_SUPABASE_ANON_KEY"
@@ -21,6 +22,9 @@
     cacheTTL: 6 * 60 * 60 * 1000,
     cacheKey: "camaflix.catalog.v2",
     continueWatchingKey: "camaflix.continue-watching.v1",
+    watchlistKey: "camaflix.watchlist.v1",
+    dataSaverKey: "camaflix.data-saver",
+    theaterModeKey: "camaflix.theater-mode",
     tvModeKey: "camaflix.tv-mode"
   };
 
