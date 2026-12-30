@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="rw">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Komeza Kureba | Camaflix Films</title>
+  <meta name="description" content="Komeza urebe filime cyangwa series z’Agasobanuro by’Kinyarwanda ku Camaflix Films.">
+  <link rel="canonical" href="https://camaflixfilms.example/watch.html" id="canonical-link">
+  <meta property="og:type" content="video.movie" id="og-type">
+  <meta property="og:site_name" content="Camaflix Films">
+  <meta property="og:locale" content="rw_RW">
+  <meta property="og:title" content="Komeza Kureba | Camaflix Films" id="og-title">
+  <meta property="og:description" content="Komeza urebe filime cyangwa series z’Agasobanuro by’Kinyarwanda." id="og-description">
+  <meta property="og:url" content="https://camaflixfilms.example/watch.html" id="og-url">
+  <meta property="og:image" content="" id="og-image">
+  <meta name="theme-color" content="#08090d">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="application/ld+json" id="video-schema">
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    "name": "Camaflix Films",
+    "description": "Filime n’series z’Agasobanuro by’Kinyarwanda.",
+    "url": "https://camaflixfilms.example/watch.html"
+  }
+  </script>
+  <script src="js/config.js" defer></script>
+  <script src="js/nav.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/stream-router.js" defer></script>
+  <script src="js/player.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Kijyane ku kontane</a>
+  <div id="site-nav"></div>
+  <main id="main-content" class="container page-main">
+    <section class="watch-layout" aria-labelledby="watch-title">
+      <div class="watch-player-column">
+        <div class="video-shell">
+          <video class="video-player" id="video-player" controls playsinline preload="metadata" hidden></video>
+          <iframe class="video-player embed-player" id="embed-player" title="Embedded video player" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen hidden></iframe>
+          <div class="player-placeholder" id="player-placeholder">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><use href="#icon-film"></use></svg>
+            <span>Biragururwa...</span>
+          </div>
+        </div>
+        <p class="player-status" id="player-status" role="status" aria-live="polite"></p>
+        <div class="watch-actions">
+          <button class="button button-gold" id="download-button" type="button">Download</button>
+        </div>
+        <div class="watch-info">
+          <p class="hero-kicker" id="watch-type">Camaflix Films</p>
+          <h1 id="watch-title">Komeza Kureba</h1>
+          <p class="watch-meta" id="watch-meta"></p>
+          <p class="watch-description" id="watch-description"></p>
+        </div>
+        <section class="watch-section" id="mirror-section" aria-labelledby="mirror-heading">
+          <h2 id="mirror-heading">Video Mirrors</h2>
+          <div class="mirror-list" id="mirror-list"></div>
+        </section>
+        <section class="watch-section" id="episode-section" aria-labelledby="episode-heading" hidden>
+          <h2 id="episode-heading">Season &amp; Episode</h2>
+          <div class="episode-controls">
+            <div class="field">
+              <label for="season-select">Season</label>
+              <select class="select" id="season-select"></select>
+            </div>
+            <div class="field">
+              <label for="episode-select">Episode</label>
+              <select class="select" id="episode-select"></select>
+            </div>
+          </div>
+        </section>
+      </div>
+      <aside class="watch-related" aria-labelledby="related-heading">
+        <h2 id="related-heading">Related Titles</h2>
+        <div class="related-grid" id="related-grid"></div>
+      </aside>
+    </section>
+  </main>
+</body>
+</html>

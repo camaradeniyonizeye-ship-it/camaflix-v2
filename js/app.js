@@ -25,6 +25,12 @@
       catalogGrid: document.querySelector("#catalog-grid")
     };
 
+    const catalogType = document.body.dataset.catalogType;
+    if (catalogType === "movie" || catalogType === "series") {
+      initCatalogPage(catalogType);
+      return;
+    }
+
     function icon(name) {
       return nav ? nav.icon(name) : `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${name}"></use></svg>`;
     }
@@ -78,6 +84,108 @@
             <p class="card-meta">${escapeHTML(meta)}</p>
           </div>
         </article>`;
+    }
+
+    function initCatalogPage(type) {
+      const search = document.querySelector("#catalog-search");
+      const genre = document.querySelector("#genre-filter");
+      const year = document.querySelector("#year-filter");
+      const interpreter = document.querySelector("#interpreter-filter");
+      const clear = document.querySelector("#clear-filters");
+      const count = document.querySelector("#catalog-count");
+      const grid = document.querySelector("#catalog-grid");
+      const loadMore = document.querySelector("#load-more");
+      const pageSize = 12;
+      let items = [];
+      let visible = pageSize;
+      const filters = { query: "", genre: "", year: "", interpreter: "" };
+      const initialSearch = new URLSearchParams(window.location.search).get("search");
+      if (initialSearch) {
+        filters.query = initialSearch;
+        if (search) search.value = initialSearch;
+      }
+
+      function fillSelect(select, values, label) {
+        if (!select) return;
+        select.innerHTML = `<option value="">${escapeHTML(label)}</option>` + values.map((value) => `<option value="${escapeHTML(value)}">${escapeHTML(value)}</option>`).join("");
+      }
+
+      function render() {
+        if (!grid) return;
+        const query = filters.query.trim().toLocaleLowerCase();
+        const filtered = items.filter((item) => {
+          const matchesQuery = !query || [item.title, item.description, item.interpreter, (item.genre || []).join(" ")]
+            .join(" ")
+            .toLocaleLowerCase()
+            .includes(query);
+          return matchesQuery
+            && (!filters.genre || (item.genre || []).includes(filters.genre))
+            && (!filters.year || String(item.year) === filters.year)
+            && (!filters.interpreter || item.interpreter === filters.interpreter);
+        });
+        const shown = filtered.slice(0, visible);
+        if (count) count.textContent = `${shown.length} / ${filtered.length}`;
+        grid.innerHTML = shown.length
+          ? shown.map((item) => titleCard(item)).join("")
+          : '<p class="empty-state">Nta cyo ushakisha cyabonetse. Ongera ubushakisha.</p>';
+        if (loadMore) {
+          loadMore.hidden = shown.length >= filtered.length;
+          loadMore.textContent = `Load More (${filtered.length - shown.length})`;
+        }
+      }
+
+      function reset() {
+        visible = pageSize;
+        render();
+      }
+
+      if (search) search.addEventListener("input", (event) => {
+        filters.query = event.target.value;
+        reset();
+      });
+      if (genre) genre.addEventListener("change", (event) => {
+        filters.genre = event.target.value;
+        reset();
+      });
+      if (year) year.addEventListener("change", (event) => {
+        filters.year = event.target.value;
+        reset();
+      });
+      if (interpreter) interpreter.addEventListener("change", (event) => {
+        filters.interpreter = event.target.value;
+        reset();
+      });
+      if (clear) clear.addEventListener("click", () => {
+        filters.query = "";
+        filters.genre = "";
+        filters.year = "";
+        filters.interpreter = "";
+        if (search) search.value = "";
+        if (genre) genre.value = "";
+        if (year) year.value = "";
+        if (interpreter) interpreter.value = "";
+        reset();
+      });
+      if (loadMore) loadMore.addEventListener("click", () => {
+        visible += pageSize;
+        render();
+      });
+
+      api.loadCatalog()
+        .then((catalog) => {
+          items = catalog.titles.filter((item) => item.type === type);
+          const genres = Array.from(new Set(items.flatMap((item) => item.genre || []))).sort((a, b) => a.localeCompare(b));
+          const years = Array.from(new Set(items.map((item) => String(item.year)).filter(Boolean))).sort((a, b) => b.localeCompare(a));
+          const interpreters = Array.from(new Set(items.map((item) => item.interpreter).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+          fillSelect(genre, genres, "Genere byose");
+          fillSelect(year, years, "Imyaka yose");
+          fillSelect(interpreter, interpreters, "Abasobanuzi bose");
+          render();
+        })
+        .catch(() => {
+          if (count) count.textContent = "Catalog ntiyiboneka";
+          if (grid) grid.innerHTML = '<p class="empty-state">Catalog ntiyiboneka ubu. Ongera uyongere ubugenzura vuba.</p>';
+        });
     }
 
     function renderRow(id, items, getOptions, emptyMessage) {
