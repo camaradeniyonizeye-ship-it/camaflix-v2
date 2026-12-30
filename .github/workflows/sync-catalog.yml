@@ -38,6 +38,18 @@ jobs:
           TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
           OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
           OMDB_MAX: ${{ vars.OMDB_MAX }}
+          WIKIDATA_MAX: ${{ vars.WIKIDATA_MAX }}
+          EXTERNAL_SOURCES: ${{ vars.EXTERNAL_SOURCES }}
+          EXTERNAL_LIMIT: ${{ vars.EXTERNAL_LIMIT }}
+          EXTERNAL_TOTAL_LIMIT: ${{ vars.EXTERNAL_TOTAL_LIMIT }}
+          EXTERNAL_CONCURRENCY: ${{ vars.EXTERNAL_CONCURRENCY }}
+          EXTERNAL_EPISODE_LIMIT: ${{ vars.EXTERNAL_EPISODE_LIMIT }}
+          EXTERNAL_WORDPRESS_PAGES: ${{ vars.EXTERNAL_WORDPRESS_PAGES }}
+          EXTERNAL_KINYA_PAGES: ${{ vars.EXTERNAL_KINYA_PAGES }}
+          KINYA_FILMS_ANON_KEY: ${{ secrets.KINYA_FILMS_ANON_KEY }}
+          EXTERNAL_CATALOG_FILE: ${{ vars.EXTERNAL_CATALOG_FILE }}
+          MUJ_YOSI_MAX_ID: ${{ vars.MUJ_YOSI_MAX_ID }}
+          MUJ_YOSI_MAX_SERIES_ID: ${{ vars.MUJ_YOSI_MAX_SERIES_ID }}
           CATALOG_SOURCE_URL: ${{ vars.CATALOG_SOURCE_URL }}
           CATALOG_SOURCE_FILE: ${{ vars.CATALOG_SOURCE_FILE }}
           SITE_URL: ${{ vars.SITE_URL }}
@@ -48,10 +60,10 @@ jobs:
             ARGS="--apply"
           fi
           if [ "$ARGS" = "--apply" ]; then
-            node scripts/sync-catalog.mjs $ARGS
+            node scripts/sync-external-catalog.mjs $ARGS
             node scripts/build-seo.js
           else
-            CATALOG_SOURCE_URL="" node scripts/sync-catalog.mjs $ARGS
+            CATALOG_SOURCE_URL="" node scripts/sync-external-catalog.mjs $ARGS
             node scripts/build-seo.js --static-only
           fi
       - name: Commit generated catalog on main

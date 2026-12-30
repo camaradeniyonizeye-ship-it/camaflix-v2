@@ -16,16 +16,64 @@ const INTERPRETER_ALIASES = new Map(Object.entries({
   umusobanuzi: "Umusobanuzi",
   sankra: "Sankara",
   sankara: "Sankara",
+  "sankra de premier": "Sankara",
+  "sankra the premier": "Sankara",
+  sankala: "Sankara",
+  rocky: "Rocky Kimomo",
+  rockykimomo: "Rocky Kimomo",
+  "rocky kimomo": "Rocky Kimomo",
+  "rocky 500 frw": "Rocky Kimomo",
+  "rocky love story": "Rocky Kimomo",
+  "rocky 500": "Rocky Kimomo",
   remy: "Remmy Debande",
   remmy: "Remmy Debande",
   remmydebande: "Remmy Debande",
   "remmy debande": "Remmy Debande",
-  rocky: "Rocky Kimomo",
-  rockykimomo: "Rocky Kimomo",
-  "rocky kimomo": "Rocky Kimomo",
   junior: "Junior Giti",
   jrgiti: "Junior Giti",
   "junior giti": "Junior Giti",
+  "junio giti": "Junior Giti",
+  "junior free": "Junior Giti",
+  senior: "Senior Kwifarashi",
+  "senior kwifarashi": "Senior Kwifarashi",
+  kwifarashi: "Senior Kwifarashi",
+  gaheza: "Gaheza",
+  "gaheza simba": "Gaheza",
+  gaheya: "Gaheza",
+  "gaheya simba": "Gaheza",
+  skov: "Sikov",
+  sikov: "Sikov",
+  stepin: "Vj Steppin",
+  steppin: "Vj Steppin",
+  "vj steppin": "Vj Steppin",
+  jeromy: "Mr. Jeromy",
+  "mr jeromy": "Mr. Jeromy",
+  "mr. jeromy": "Mr. Jeromy",
+  "be great": "B the Great",
+  "be the great": "B the Great",
+  "b the great": "B the Great",
+  begreat: "B the Great",
+  yang: "Yanga",
+  yanga: "Yanga",
+  "yanga hd": "Yanga",
+  dylan: "Dylan Kabaka",
+  "dylan kabaka": "Dylan Kabaka",
+  savimbi: "Savimbi",
+  "savimbi musa": "Savimbi",
+  kim: "Kim",
+  "kim rwanda": "Kim",
+  "master p": "Master P",
+  moses: "Moses",
+  genius: "Genius",
+  perfect: "Perfect",
+  didier: "Didier",
+  jovi: "Jovi",
+  habibu: "Habibu",
+  yakuza: "Yakuza",
+  nkuba: "Nkuba",
+  fey: "Fey",
+  pk: "PK",
+  "pk the sound": "PK",
   "vj eric": "Vj Eric",
   eric: "Vj Eric",
   "vj kabosi": "Vj Kabosi",
@@ -33,7 +81,8 @@ const INTERPRETER_ALIASES = new Map(Object.entries({
   kaboss: "Vj Kaboss",
   doctor: "Dr David",
   "dr david": "Dr David",
-  pk: "PK"
+  "vj king": "Vj King",
+  "vj king yanga": "Vj King"
 }));
 const GENRE_ALIASES = new Map(Object.entries({
   intambara: "War",
@@ -124,7 +173,7 @@ function canonicalInterpreter(value) {
 
 function cleanInterpreter(raw, title, slug, description) {
   let interpreter = canonicalInterpreter(raw);
-  const placeholder = !interpreter || /^(?:unknown|camaflix|oshakur7)$/i.test(interpreter);
+  const placeholder = !interpreter || /^(?:unknown|camaflix|oshakur\d*|daddy\s?m)$/i.test(interpreter);
   if (!placeholder) return interpreter;
   const candidates = [];
   const descriptionMatch = cleanText(description).match(/(?:yasobanuw|yashobanuw|yasobanuy)[a-z]*\s+na\s+(.{2,40}?)\s+(?:mu|m)\s+Kinyarwanda/i);
@@ -244,6 +293,7 @@ function createContext(options) {
     sourceFile: String(env.CATALOG_SOURCE_FILE || ""),
     apply: Boolean(options.apply),
     mock: Boolean(options.mock),
+    allowUnverified: Boolean(options.allowUnverified),
     offline: !options.apply && !options.mock,
     lookupBudget,
     lookupUsed: 0,
@@ -760,7 +810,7 @@ async function syncCatalog(options = {}) {
     item.id = match ? match.id : item.id;
     item.isNew = !match;
     if (item.verification.status === "skipped") report.skipped += 1;
-    if (context.apply && item.verification.status === "skipped" && !match) continue;
+    if (context.apply && item.verification.status === "skipped" && !match && !context.allowUnverified) continue;
     if (item.verification.status === "needs_review") {
       report.needsReview += 1;
       continue;
