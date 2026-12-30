@@ -13,7 +13,7 @@ import {
 } from "./sync-catalog.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const DEFAULT_SOURCES = ["agasnow", "oshakur", "agaslive", "kinyafilms", "agasobanuyefilms", "ncdtv"];
+const DEFAULT_SOURCES = ["dadym", "agasnow", "oshakur", "agaslive", "kinyafilms", "agasobanuyefilms", "ncdtv"];
 const BROWSER_HEADERS = {
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
   "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -776,6 +776,153 @@ async function crawlSitemapSource(context, config) {
   };
 }
 
+const DADDYM_SANITY = "https://69cl5341.apicdn.sanity.io/v1/data/query/production?query=";
+const DADDYM_CATALOG_QUERY = '*[_type=="movie"]{title,"slug":slug.current,"dubber":translator->name,category,type,"nparts":count(movieLinks),"created":_createdAt} | order(_createdAt desc)';
+
+function daddySlug(value) {
+  const raw = String(value && typeof value === "object" ? value.current || value.slug || "" : value || "").trim();
+  const watch = raw.match(/daddymfilms\.com\/watch\/([a-z0-9-]+)/i);
+  const direct = raw.match(/^([a-z0-9][a-z0-9-]{1,80})$/i);
+  const candidate = watch ? watch[1] : direct ? direct[1] : raw;
+  return candidate.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 200);
+}
+
+function daddyDetailQuery(slug) {
+  const clean = daddySlug(slug);
+  return `*[_type=="movie" && slug.current=="${clean}"][0]{title, description, category, type, trailer, "poster": image.asset->url, "dubber": translator->name, "parts": movieLinks[]{streamingLink, downloadLink}}`;
+}
+
+async function daddyQuery(context, groq) {
+  const data = await fetchJson(context, `${DADDYM_SANITY}${encodeURIComponent(groq)}`);
+  if (!data || !Object.prototype.hasOwnProperty.call(data, "result")) throw new Error("Daddy M catalog response was invalid");
+  const result = data.result;
+  return Array.isArray(result) ? result : result ? [result] : [];
+}
+
+function daddyEpisodeInfo(doc) {
+  const title = cleanText(doc.title);
+  let match = title.match(/\b(?:episode|ep\.?)\s*(\d{1,3})\s*$/i);
+  let season = 1;
+  let episode = match ? Number(match[1]) : 0;
+  if (!match) {
+    match = title.match(/\bs(\d{1,2})e(\d{1,3})\s*$/i);
+    if (match) {
+      season = Number(match[1]) || 1;
+      episode = Number(match[2]) || 0;
+    }
+  }
+  if (!match || !episode) return null;
+  const mother = cleanText(title.slice(0, match.index)).replace(/[\s\-–—|]+$/, "");
+  return mother ? { mother, season, episode } : null;
+}
+
+function normalizeDaddyDoc(doc, fallbackSlug) {
+  const source = doc && typeof doc === "object" ? doc : {};
+  const slug = daddySlug(source.slug?.current || source.slug || fallbackSlug) || safeSlug(fallbackSlug);
+  const rawParts = Array.isArray(source.parts) ? source.parts : Array.isArray(source.movieLinks) ? source.movieLinks : [];
+  const parts = rawParts.filter((part) => part && (part.streamingLink || part.downloadLink)).map((part) => ({ ...part }));
+  const title = cleanText(source.title || source.name || "");
+  const rawDubber = typeof source.dubber === "object" ? source.dubber?.name : source.dubber || source.translator?.name || "";
+  const sourceType = String(source.type || "").toLowerCase();
+  const episodeLabeled = parts.length >= 2 && parts.every((part) => /episode/i.test(String(part.label || part.title || "")));
+  const type = /^s/i.test(sourceType) || sourceType === "tv" || sourceType === "tv series" || episodeLabeled ? "series" : "movie";
+  const poster = typeof source.poster === "object" ? source.poster?.asset?.url || source.poster?.url || "" : source.poster || "";
+  return {
+    ...source,
+    slug,
+    title,
+    dubber: cleanText(rawDubber),
+    type,
+    parts,
+    poster: cleanText(poster),
+    detail_url: slug ? `https://daddymfilms.com/watch/${encodeURIComponent(slug)}` : source.detail_url || ""
+  };
+}
+
+function assignDaddyEpisodeNumbers(parts) {
+  const used = new Set();
+  return parts.map((part, index) => {
+    const label = cleanText(part.label || part.title || "");
+    const labelNumber = label.match(/(\d{1,3})/);
+    const season = episodeNumber(part.season, 1);
+    let number = episodeNumber(part.ep ?? part.episode ?? part.num ?? labelNumber?.[1], index + 1);
+    while (used.has(`${season}|${number}`)) number += 1;
+    used.add(`${season}|${number}`);
+    return { ...part, season, ep: number, label: label || `Episode ${number}`, title: label || `Episode ${number}` };
+  });
+}
+
+function daddyDocsToItems(docs) {
+  const documents = [];
+  const groups = new Map();
+  for (const raw of Array.isArray(docs) ? docs : []) {
+    if (!raw || raw.__error) continue;
+    const doc = normalizeDaddyDoc(raw, raw.slug?.current || raw.slug || "");
+    const info = daddyEpisodeInfo(doc);
+    if (!info) {
+      documents.push(doc);
+      continue;
+    }
+    const interpreter = cleanInterpreter(doc.dubber, doc.title, doc.slug, doc.description);
+    const key = `${norm(cleanTitle(info.mother))}|${norm(interpreter)}`;
+    if (!groups.has(key)) groups.set(key, { ...doc, title: info.mother, type: "series", parts: [] });
+    const group = groups.get(key);
+    for (const field of ["description", "category", "trailer", "poster", "dubber", "year", "country", "genre", "release_date"]) {
+      if (!group[field] && doc[field]) group[field] = doc[field];
+    }
+    group.parts.push(...doc.parts.map((part, index) => ({
+      ...part,
+      season: part.season || info.season,
+      ep: part.ep || (doc.parts.length === 1 ? info.episode : info.episode + index),
+      label: part.label || `Episode ${part.ep || info.episode + index}`
+    })));
+  }
+  documents.push(...Array.from(groups.values()).map((group) => ({ ...group, parts: assignDaddyEpisodeNumbers(group.parts) })));
+  return documents.map((doc) => {
+    const item = docToItem(doc, "daddym");
+    return { ...item, parts: doc.parts || [] };
+  }).filter((item) => item.title && (item.type !== "series" || item.episodes.length));
+}
+
+async function crawlDadym(context) {
+  const errors = [];
+  const summaries = [];
+  const seenPages = new Set();
+  const pageSize = 400;
+  for (let offset = 0; ; offset += pageSize) {
+    if (!context.fullBackfill && offset >= context.limit) break;
+    let rows;
+    try {
+      rows = await daddyQuery(context, `${DADDYM_CATALOG_QUERY}[${offset}...${offset + pageSize}]`);
+    } catch (error) {
+      errors.push(`dadym: ${error.message}`);
+      break;
+    }
+    if (!rows.length) break;
+    const signature = rows.map((row) => daddySlug(row.slug?.current || row.slug || "")).join("|");
+    if (seenPages.has(signature)) break;
+    seenPages.add(signature);
+    summaries.push(...rows);
+    if (rows.length < pageSize || (!context.fullBackfill && summaries.length >= context.limit)) break;
+  }
+  const entryMap = new Map();
+  summaries.forEach((row) => {
+    const slug = daddySlug(row.slug?.current || row.slug || "");
+    if (slug && !entryMap.has(slug)) entryMap.set(slug, { slug, summary: row });
+  });
+  const entries = Array.from(entryMap.values());
+  const selected = context.fullBackfill ? entries : entries.slice(0, context.limit);
+  const docs = await mapLimit(selected, context.concurrency, async (entry) => {
+    const rows = await daddyQuery(context, daddyDetailQuery(entry.slug));
+    const doc = rows[0];
+    return doc ? normalizeDaddyDoc({ ...entry.summary, ...doc, slug: entry.slug }, entry.slug) : null;
+  });
+  return {
+    items: daddyDocsToItems(docs.filter(Boolean)),
+    errors: errors.concat(docs.filter((doc) => doc?.__error).map((doc) => doc.__error))
+  };
+}
+
 function parseMujyosiDetail(html, id, type) {
   let title = stripTags((html.match(/<title>([^<]+)<\/title>/i) || [])[1] || "");
   title = title.replace(/\s*-\s*Download Free.*$/i, "").replace(/\s*-\s*Agasobanuye.*$/i, "").trim();
@@ -933,10 +1080,13 @@ async function crawlKinyaFilms(context) {
 async function crawlExternalCatalog(context) {
   const parseSources = (value) => (Array.isArray(value) ? value : String(value || "").split(/[,\s]+/))
     .map((name) => String(name).trim().toLowerCase())
+    .map((name) => name === "daddym" ? "dadym" : name)
     .filter(Boolean);
   const requested = parseSources(context.sources || context.env.EXTERNAL_SOURCES || DEFAULT_SOURCES.join(","));
   const excluded = new Set(parseSources(context.excludeSources || context.env.EXTERNAL_EXCLUDE_SOURCES));
   const crawlers = {
+    dadym: crawlDadym,
+    daddym: crawlDadym,
     agasnow: crawlAgasnow,
     oshakur: crawlOshakur,
     agaslive: crawlAgaslive,
@@ -1204,6 +1354,15 @@ export {
   parseMujyosiDetail,
   docToItem,
   extractSitemapUrls,
+  DADDYM_SANITY,
+  DADDYM_CATALOG_QUERY,
+  daddySlug,
+  daddyDetailQuery,
+  daddyQuery,
+  normalizeDaddyDoc,
+  daddyDocsToItems,
+  crawlDadym,
+  crawlDadym as crawlDaddym,
   crawlExternalCatalog,
   crawlMujyosi,
   makeContext,
