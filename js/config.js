@@ -81,5 +81,6 @@
     return fallback;
   };
 
+  config.TABLES = config.tables;
   window.CAMAFLIX_CONFIG = Object.freeze(config);
 })();

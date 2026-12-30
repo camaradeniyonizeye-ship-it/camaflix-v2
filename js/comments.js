@@ -1,7 +1,8 @@
 (function () {
   const config = window.CAMAFLIX_CONFIG || {};
   const api = window.CamaflixAPI;
-  const tableName = (config.tables && (config.tables.COMMENTS || config.tables.comments)) || "comments";
+  const tables = config.tables || config.TABLES || {};
+  const tableName = tables.COMMENTS || tables.comments || "comments";
   const schemaFallbackStatuses = new Set([400, 404, 405]);
 
   function escapeHTML(value) {
