@@ -29,7 +29,8 @@
       series: "series",
       episodes: "episodes",
       profiles: "profiles",
-      referrals: "referrals"
+      referrals: "referrals",
+      COMMENTS: "comments"
     },
     mirrors: [
       { id: "movie-mirror-1", type: "movie", label: "Mirror 1", field: "video_url" },
@@ -38,6 +39,8 @@
       { id: "series-mirror-2", type: "series", label: "Mirror 2", field: "video_url_2" }
     ],
     cacheTTL: 6 * 60 * 60 * 1000,
+    commentCacheTTL: 5 * 60 * 1000,
+    commentCacheKey: "camaflix.comments.v1",
     cacheKey: "camaflix.catalog.v2",
     continueWatchingKey: "camaflix.continue-watching.v1",
     watchlistKey: "camaflix.watchlist.v1",

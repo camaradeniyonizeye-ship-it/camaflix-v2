@@ -1772,3 +1772,357 @@ body.tv-mode .poster-card:focus-visible {
     padding: 20px;
   }
 }
+
+.atmospheric-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease;
+}
+
+body.has-atmospheric-backdrop .atmospheric-backdrop {
+  opacity: 1;
+}
+
+.atmospheric-backdrop-image {
+  position: absolute;
+  inset: -48px;
+  background-position: center;
+  background-size: cover;
+  filter: blur(44px) brightness(0.32) saturate(1.25);
+  opacity: 0;
+  transform: scale(1.08);
+  transition: background-image 300ms ease, opacity 300ms ease;
+}
+
+body.has-atmospheric-backdrop .atmospheric-backdrop-image {
+  opacity: 1;
+}
+
+body.has-atmospheric-backdrop .hero-panel {
+  background:
+    radial-gradient(circle at 85% 15%, rgba(245, 158, 11, 0.16), transparent 34%),
+    radial-gradient(circle at 10% 90%, rgba(229, 9, 20, 0.18), transparent 38%),
+    linear-gradient(135deg, rgba(22, 25, 34, 0.82), rgba(8, 9, 13, 0.72));
+}
+
+.atmospheric-backdrop-overlay {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 15%, rgba(10, 10, 14, 0.35) 0%, rgba(10, 10, 14, 0.84) 72%, rgba(10, 10, 14, 0.96) 100%),
+    linear-gradient(180deg, rgba(8, 9, 13, 0.18), rgba(8, 9, 13, 0.72));
+}
+
+body.has-atmospheric-backdrop main,
+body.has-atmospheric-backdrop #breadcrumb,
+body.has-atmospheric-backdrop .site-footer {
+  position: relative;
+  z-index: 1;
+}
+
+body.has-atmospheric-backdrop.modal-open main {
+  z-index: auto;
+}
+
+button.hero-poster {
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+button.hero-poster.is-active {
+  border-color: var(--gold);
+}
+
+button.hero-poster:focus-visible,
+.hero-control-button:focus-visible,
+.row-scroll-button:focus-visible,
+.comment-reply-button:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 4px;
+}
+
+.hero-controls {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: -8px;
+}
+
+.hero-control-button {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+#hero-prev .icon {
+  transform: rotate(180deg);
+}
+
+.hero-slide-status {
+  min-width: 42px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.row-scroll-shell {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.row-scroll-track {
+  max-width: 100%;
+}
+
+.row-scroll-button {
+  position: absolute;
+  top: 38%;
+  z-index: 5;
+  display: none;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid rgba(245, 158, 11, 0.65);
+  border-radius: 50%;
+  background: rgba(8, 9, 13, 0.88);
+  color: var(--gold);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+}
+
+.row-scroll-prev {
+  left: 8px;
+}
+
+.row-scroll-next {
+  right: 8px;
+}
+
+.row-scroll-chevron-prev {
+  transform: rotate(180deg);
+}
+
+body.tv-mode .row-scroll-button {
+  display: grid;
+}
+
+.comments-section {
+  margin-top: 28px;
+}
+
+.comments-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.comments-section-heading h2 {
+  margin-bottom: 0;
+}
+
+.comments-count {
+  display: inline-grid;
+  min-width: 34px;
+  min-height: 30px;
+  place-items: center;
+  padding: 4px 10px;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-radius: 999px;
+  color: var(--gold);
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+
+.comment-form {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(22, 25, 34, 0.94);
+}
+
+.comment-form-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.comment-text-input {
+  min-height: 112px;
+  resize: vertical;
+}
+
+.comment-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.comment-form-status {
+  min-height: 1.2em;
+  margin: 10px 0 0;
+  color: var(--gold);
+  font-size: 0.82rem;
+}
+
+.comment-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.comment-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(22, 25, 34, 0.94);
+}
+
+.comment-card-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.comment-avatar {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--gold);
+}
+
+.comment-author {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.comment-author strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comment-author span {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.comment-pinned {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--gold);
+  font-size: 0.68rem;
+  font-weight: 900;
+}
+
+.comment-text {
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.comment-card-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.comment-reply-button {
+  margin-left: auto;
+  padding: 5px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--gold);
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.comments-empty,
+.comments-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 22px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  color: var(--muted);
+  text-align: center;
+}
+
+.comments-empty p {
+  margin: 0;
+}
+
+@media (min-width: 768px) {
+  .row-scroll-button {
+    display: grid;
+  }
+
+  .row-scroll-button:not([hidden]) {
+    opacity: 0.72;
+    transition: opacity 160ms ease, background 160ms ease;
+  }
+
+  .row-scroll-shell:hover .row-scroll-button:not([hidden]),
+  .row-scroll-button:focus-visible {
+    opacity: 1;
+  }
+
+  .dubber-row-shell .dubber-grid {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(150px, 18vw);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .dubber-row-shell .dubber-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .dubber-row-shell .dubber-card {
+    scroll-snap-align: start;
+  }
+
+  .comment-form {
+    padding: 20px;
+  }
+
+  .comment-form-grid {
+    grid-template-columns: minmax(160px, 0.35fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atmospheric-backdrop,
+  .atmospheric-backdrop-image,
+  .row-scroll-button {
+    transition: none;
+  }
+}

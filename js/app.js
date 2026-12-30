@@ -8,7 +8,9 @@
       catalog: { movies: [], series: [], titles: [], abasobanuzi: [] },
       query: "",
       genre: "",
-      type: ""
+      type: "",
+      heroItems: [],
+      heroIndex: 0
     };
 
     const elements = {
@@ -18,6 +20,10 @@
       heroWatchLabel: document.querySelector("#hero-watch-label"),
       heroTrailer: document.querySelector("#hero-trailer"),
       heroFan: document.querySelector("#hero-fan"),
+      heroControls: document.querySelector("#hero-controls"),
+      heroPrev: document.querySelector("#hero-prev"),
+      heroNext: document.querySelector("#hero-next"),
+      heroSlideStatus: document.querySelector("#hero-slide-status"),
       catalogSearch: document.querySelector("#catalog-search"),
       genreFilter: document.querySelector("#genre-filter"),
       typeFilter: document.querySelector("#type-filter"),
@@ -247,25 +253,47 @@
       }
     }
 
-    function renderHero() {
-      if (!elements.heroFan) return;
-      const titles = state.catalog.titles;
-      const featured = titles.filter((item) => item.featured || item.hero);
-      const source = (featured.length ? featured : titles).slice(0, 3);
-      const posters = source.map((item) => `<div class="hero-poster">${posterMarkup(item)}</div>`);
-      while (posters.length < 3) {
-        const index = posters.length;
-        posters.push(index === 0 ? placeholderPoster("Movies", "film") : index === 1 ? placeholderPoster("Series", "tv") : placeholderPoster("Abasobanuzi", "users"));
+    function updateHeroSlide(index) {
+      const items = state.heroItems;
+      if (!items.length) return;
+      const normalized = ((Number(index) % items.length) + items.length) % items.length;
+      state.heroIndex = normalized;
+      const primary = items[normalized];
+      if (elements.heroFan) {
+        elements.heroFan.querySelectorAll("[data-hero-index]").forEach((poster) => {
+          const active = Number(poster.dataset.heroIndex) === normalized;
+          poster.classList.toggle("is-active", active);
+          poster.setAttribute("aria-pressed", String(active));
+          if (active) poster.setAttribute("aria-current", "true");
+          else poster.removeAttribute("aria-current");
+        });
       }
-      elements.heroFan.innerHTML = posters.join("");
-      updateHeroTrailer(source[0] || null);
-      if (!source.length) return;
-      const primary = source[0];
       if (elements.heroTitle) elements.heroTitle.textContent = primary.title;
       if (elements.heroDescription) {
         elements.heroDescription.textContent = primary.description || "Watch the latest Kinyarwanda Agasobanuye titles.";
       }
       if (elements.heroWatch) elements.heroWatch.href = watchHref(primary);
+      if (elements.heroSlideStatus) elements.heroSlideStatus.textContent = `${normalized + 1} / ${items.length}`;
+      updateHeroTrailer(primary);
+      if (window.CamaflixAtmosphere) window.CamaflixAtmosphere.setItem(primary, { mode: "hero" });
+    }
+
+    function renderHero() {
+      if (!elements.heroFan) return;
+      const titles = state.catalog.titles;
+      const featured = titles.filter((item) => item.featured || item.hero);
+      const source = (featured.length ? featured : titles).slice(0, 3);
+      state.heroItems = source;
+      state.heroIndex = 0;
+      const posters = source.map((item, index) => `<button class="hero-poster${index === 0 ? " is-active" : ""}" type="button" data-hero-index="${index}" aria-label="Feature ${escapeHTML(item.title || "title")}" aria-pressed="${index === 0}">${posterMarkup(item)}</button>`);
+      while (posters.length < 3) {
+        const index = posters.length;
+        posters.push(index === 0 ? placeholderPoster("Movies", "film") : index === 1 ? placeholderPoster("Series", "tv") : placeholderPoster("Abasobanuzi", "users"));
+      }
+      elements.heroFan.innerHTML = posters.join("");
+      if (elements.heroControls) elements.heroControls.hidden = source.length < 2;
+      updateHeroTrailer(source[0] || null);
+      if (source.length) updateHeroSlide(0);
     }
 
     function newestFirst(a, b) {
@@ -279,6 +307,7 @@
       const watchlist = api.getWatchlist();
       if (section) section.hidden = !watchlist.length;
       renderRow("watchlist-row", watchlist, null, "Nothing here yet.");
+      if (window.CamaflixAtmosphere) window.CamaflixAtmosphere.refreshRows();
     }
 
     function refreshWatchlistButtons() {
@@ -485,6 +514,15 @@
       if (drawer && !drawer.hidden) closeDubberDrawer();
     });
 
+    if (elements.heroFan) {
+      elements.heroFan.addEventListener("click", (event) => {
+        const poster = event.target.closest("[data-hero-index]");
+        if (poster) updateHeroSlide(Number(poster.dataset.heroIndex));
+      });
+    }
+    if (elements.heroPrev) elements.heroPrev.addEventListener("click", () => updateHeroSlide(state.heroIndex - 1));
+    if (elements.heroNext) elements.heroNext.addEventListener("click", () => updateHeroSlide(state.heroIndex + 1));
+
     const initialSearch = new URLSearchParams(window.location.search).get("search");
     if (initialSearch) {
       state.query = initialSearch;
@@ -497,6 +535,7 @@
         renderHero();
         renderRows();
         renderDubbers();
+        if (window.CamaflixAtmosphere) window.CamaflixAtmosphere.refreshRows();
         populateGenres();
         renderCatalog();
       })

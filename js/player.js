@@ -773,6 +773,8 @@
         currentMediaItem = item;
         currentCatalog = catalog;
         renderInfo(item);
+        if (window.CamaflixAtmosphere) window.CamaflixAtmosphere.setItem(item, { mode: "watch" });
+        if (window.CamaflixComments) window.CamaflixComments.mount(item);
         setSEO(item, "");
         updateWatchlistButton();
         updateShareLinks();

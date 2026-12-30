@@ -51,13 +51,19 @@
   </script>
   <script src="js/config.js" defer></script>
   <script src="js/nav.js" defer></script>
+  <script src="js/atmosphere.js" defer></script>
   <script src="js/api.js" defer></script>
   <script src="js/stream-router.js" defer></script>
   <script src="js/trailer.js" defer></script>
+  <script src="js/comments.js" defer></script>
   <script src="js/player.js" defer></script>
 </head>
 <body data-page="watch">
   <a class="skip-link" href="#main-content">Skip to content</a>
+  <div class="atmospheric-backdrop" id="atmospheric-backdrop" aria-hidden="true">
+    <div class="atmospheric-backdrop-image" id="atmospheric-backdrop-image"></div>
+    <div class="atmospheric-backdrop-overlay"></div>
+  </div>
   <div id="site-nav"></div>
   <div id="breadcrumb" class="breadcrumb-container"></div>
   <main id="main-content" class="container page-main">
@@ -134,6 +140,37 @@
               <select class="select" id="episode-select"></select>
             </div>
           </div>
+        </section>
+        <section class="watch-section comments-section" id="comments-section" aria-labelledby="comments-heading" hidden>
+          <div class="section-heading comments-section-heading">
+            <div>
+              <p class="hero-kicker">Viewer Comments</p>
+              <h2 id="comments-heading">Comments</h2>
+            </div>
+            <span class="comments-count" id="comments-count">0</span>
+          </div>
+          <form class="comment-form" id="comment-form">
+            <input id="comment-parent" name="parent" type="hidden">
+            <div class="comment-form-grid">
+              <div class="field">
+                <label for="comment-name">Name</label>
+                <input class="input" id="comment-name" name="name" type="text" maxlength="80" autocomplete="name" placeholder="Your name" required>
+              </div>
+              <div class="field comment-text-field">
+                <label for="comment-text">Comment</label>
+                <textarea class="input comment-text-input" id="comment-text" name="text" rows="4" maxlength="2000" placeholder="Share your thoughts about this title" required></textarea>
+              </div>
+            </div>
+            <div class="comment-form-actions">
+              <button class="button button-primary" type="submit">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-comment"></use></svg>
+                Post Comment
+              </button>
+              <button class="button button-ghost" id="cancel-comment-reply" type="button" hidden>Cancel Reply</button>
+            </div>
+            <p class="comment-form-status" id="comment-status" role="status" aria-live="polite"></p>
+          </form>
+          <div class="comment-list" id="comment-list" aria-live="polite"></div>
         </section>
       </div>
       <aside class="watch-related" aria-labelledby="related-heading">
