@@ -5,7 +5,7 @@ const root = path.resolve(__dirname, "..");
 const staticOnly = process.argv.includes("--static-only");
 const siteUrl = (process.env.SITE_URL || "https://camaflixfilms.example").replace(/\/+$/, "");
 const supabaseUrl = process.env.SUPABASE_URL || "";
-const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || "";
+const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const posterSubdomainUrl = (process.env.POSTER_SUBDOMAIN_URL || "").replace(/\/+$/, "");
 
 function resolvePoster(value) {
@@ -75,8 +75,8 @@ async function fetchTable(table) {
     const response = await fetch(url, {
       headers: {
         Accept: "application/json",
-        apikey: supabaseAnonKey,
-        Authorization: `Bearer ${supabaseAnonKey}`,
+        apikey: supabaseKey,
+        Authorization: `Bearer ${supabaseKey}`,
         Range: `${from}-${from + pageSize - 1}`,
         Prefer: "count=exact"
       }
@@ -140,8 +140,8 @@ function sitemapEntry(location, lastmod) {
 }
 
 async function main() {
-  if (!staticOnly && (!supabaseUrl || !supabaseAnonKey || supabaseUrl.includes("YOUR-PROJECT-REF") || supabaseAnonKey.includes("YOUR_"))) {
-    throw new Error("SUPABASE_URL and SUPABASE_ANON_KEY are required unless --static-only is used");
+  if (!staticOnly && (!supabaseUrl || !supabaseKey || supabaseUrl.includes("YOUR-PROJECT-REF") || supabaseKey.includes("YOUR_"))) {
+    throw new Error("SUPABASE_URL and SUPABASE_ANON_KEY or SUPABASE_SERVICE_ROLE_KEY are required unless --static-only is used");
   }
 
   let movieRows = [];
