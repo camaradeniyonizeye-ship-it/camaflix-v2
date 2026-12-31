@@ -4,10 +4,10 @@
     SITE_URL: siteUrl,
     siteUrl,
     MEDIA_CDN_URL: "",
-    POSTER_SUBDOMAIN_URL: "",
+    POSTER_SUBDOMAIN_URL: "https://kohvdhjxcvqihvyfgodw.supabase.co",
     POSTER_TARGET_WIDTH: 500,
     POSTER_AVIF_QUALITY: 0.78,
-    POSTER_BUCKET: "YOUR_POSTER_BUCKET",
+    POSTER_BUCKET: "posters bucket",
     DEFAULT_SOCIAL_IMAGE: `${siteUrl}/assets/social-card.jpg`,
     SOCIAL_LINKS: {
       youtube: "https://www.youtube.com/@camaflixfilms",
@@ -21,7 +21,7 @@
       phoneDisplay: "+250 798 373 539"
     },
     supabase: {
-      url: "https://YOUR-PROJECT-REF.supabase.co",
+      url: "https://kohvdhjxcvqihvyfgodw.supabase.co",
       anonKey: "YOUR_SUPABASE_ANON_KEY"
     },
     tables: {
