@@ -92,6 +92,7 @@
           <button class="button admin-tab admin-tab-active" type="button" data-entity="movies">Movies</button>
           <button class="button admin-tab" type="button" data-entity="series">Series</button>
           <button class="button admin-tab" type="button" data-entity="episodes">Episodes</button>
+          <button class="button admin-tab" type="button" data-entity="dubbers">Dubbers</button>
         </div>
         <div class="field">
           <label for="admin-record">Edit existing record</label>
@@ -126,6 +127,15 @@
             <label for="admin-poster-file">Upload poster</label>
             <input class="input" id="admin-poster-file" type="file" accept="image/*">
             <p class="poster-upload-status" id="admin-poster-upload-status" role="status" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label for="admin-avatar">Dubber avatar URL</label>
+            <input class="input" id="admin-avatar" type="url">
+          </div>
+          <div class="field">
+            <label for="admin-avatar-file">Upload dubber avatar</label>
+            <input class="input" id="admin-avatar-file" type="file" accept="image/*">
+            <p class="poster-upload-status" id="admin-avatar-upload-status" role="status" aria-live="polite"></p>
           </div>
           <div class="field">
             <label for="admin-backdrop">Backdrop URL</label>

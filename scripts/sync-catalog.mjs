@@ -2,11 +2,13 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { processPosterAsset, processDubberAsset } from "./convert-posters-avif.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOCK_COLUMNS = {
   movies: ["id", "slug", "title", "description", "poster", "backdrop", "year", "genre", "country", "interpreter", "rating", "trailer_url", "video_url", "video_url_2"],
   series: ["id", "slug", "title", "description", "poster", "backdrop", "year", "genre", "country", "interpreter", "rating", "trailer_url", "video_url", "video_url_2"],
+  dubbers: ["id", "slug", "name", "avatar_url"],
   episodes: ["id", "series_id", "season", "episode", "title", "video_url", "video_url_2"]
 };
 const SUSPICIOUS_DEFAULT_RATINGS = new Set(["8.9", "9.0", "10.0"]);
@@ -281,6 +283,11 @@ function createContext(options) {
     if (!Number.isFinite(parsedBudget) || parsedBudget < 0) throw new Error("OMDB_MAX must be a non-negative number");
     lookupBudget = Math.floor(parsedBudget);
   }
+  const processPosters = options.processPosters !== undefined
+    ? Boolean(options.processPosters)
+    : env.POSTER_BACKFILL !== undefined
+      ? ["1", "true", "yes"].includes(String(env.POSTER_BACKFILL).toLowerCase())
+      : Boolean(options.apply && !options.mock);
   return {
     fetch: options.fetch || globalThis.fetch,
     supabaseUrl,
@@ -292,6 +299,7 @@ function createContext(options) {
     sourceUrl: String(env.CATALOG_SOURCE_URL || ""),
     sourceFile: String(env.CATALOG_SOURCE_FILE || ""),
     apply: Boolean(options.apply),
+    processPosters,
     mock: Boolean(options.mock),
     allowUnverified: Boolean(options.allowUnverified),
     offline: !options.apply && !options.mock,
@@ -962,13 +970,89 @@ async function flushPlans(context, table, plans, report, seriesIds) {
       const rows = batch.map((plan) => plan.row);
       const saved = context.apply ? await writeBatch(context, table, mode, rows) : null;
       report.batches.push({ table, mode, count: batch.length });
-      if (table === "series" && mode === "insert" && Array.isArray(saved)) {
+      if (Array.isArray(saved)) {
         saved.forEach((row, index) => {
-          const key = batch[index]?.key;
-          const id = row.id || batch[index]?.row.id;
-          if (key && id) seriesIds.set(key, id);
+          batch[index].savedRow = row;
+          if (table === "series" && mode === "insert") {
+            const key = batch[index]?.key;
+            const id = row.id || batch[index]?.row.id;
+            if (key && id) seriesIds.set(key, id);
+          }
         });
       }
+    }
+  }
+}
+
+async function patchRow(context, table, id, patch) {
+  const url = new URL(`${context.supabaseUrl}/rest/v1/${table}`);
+  url.searchParams.set("id", `eq.${id}`);
+  const response = await context.fetch(url, {
+    method: "PATCH",
+    headers: authHeaders(context, { "Content-Type": "application/json", Prefer: "return=minimal" }),
+    body: JSON.stringify(patch),
+    signal: AbortSignal.timeout(120000)
+  });
+  if (!response.ok) throw new Error(`${table} artwork update failed: HTTP ${response.status}`);
+}
+
+async function backfillTitleArtwork(context, plans, report) {
+  if (!context.processPosters || !context.apply || context.mock) return;
+  for (const table of ["movies", "series"]) {
+    for (const plan of plans[table]) {
+      const id = plan.row.id || plan.savedRow?.id || plan.item.id;
+      if (!id || !plan.item.poster) continue;
+      try {
+        const result = await processPosterAsset(context, { id, type: table, poster: plan.item.poster });
+        await patchRow(context, table, id, { poster: result.posterUrl });
+        plan.row.poster = result.posterUrl;
+        plan.item.poster = result.posterUrl;
+        plan.item.social_url = result.socialUrl;
+        report.artwork = (report.artwork || 0) + 1;
+      } catch (error) {
+        report.errors = report.errors || [];
+        report.errors.push(`${table}:${id}: ${error.message}`);
+      }
+    }
+  }
+}
+
+async function backfillDubberArtwork(context, source, report) {
+  if (!context.processPosters || !context.apply || context.mock) return;
+  const candidates = new Map();
+  for (const item of Array.isArray(source) ? source : []) {
+    const avatar = item.dubber_avatar || item.interpreter_avatar || item.dubber_poster || ((item.dubber || item.interpreter || item.umusobanuzi) ? item.avatar_url : "");
+    if (!avatar) continue;
+    const name = cleanInterpreter(item.interpreter || item.dubber || item.umusobanuzi, item.title || item.name || "", item.slug || "", item.description || "");
+    if (!name) continue;
+    const slug = slugify(name, name);
+    if (!candidates.has(slug)) candidates.set(slug, { name, slug, avatar });
+  }
+  if (!candidates.size) return;
+  let rows;
+  try {
+    rows = await fetchAll(context, "dubbers");
+  } catch (error) {
+    report.errors = report.errors || [];
+    report.errors.push(`dubbers: ${error.message}`);
+    return;
+  }
+  for (const candidate of candidates.values()) {
+    try {
+      let row = rows.find((candidateRow) => candidateRow.slug === candidate.slug || normKey(candidateRow.name) === normKey(candidate.name));
+      if (!row) {
+        const saved = await writeBatch(context, "dubbers", "insert", [{ name: candidate.name, slug: candidate.slug, avatar_url: "" }]);
+        row = Array.isArray(saved) ? saved[0] : null;
+        if (row) rows.push(row);
+      }
+      if (!row || !row.id) throw new Error("Could not resolve dubber row");
+      const result = await processDubberAsset(context, { id: row.id, avatar: candidate.avatar });
+      await patchRow(context, "dubbers", row.id, { avatar_url: result.posterUrl });
+      row.avatar_url = result.posterUrl;
+      report.artwork = (report.artwork || 0) + 1;
+    } catch (error) {
+      report.errors = report.errors || [];
+      report.errors.push(`dubbers:${candidate.slug}: ${error.message}`);
     }
   }
 }
@@ -1021,6 +1105,8 @@ async function syncCatalog(options = {}) {
   }
   await flushPlans(context, "movies", plans.movies, report, seriesIds);
   await flushPlans(context, "series", plans.series, report, seriesIds);
+  await backfillTitleArtwork(context, plans, report);
+  await backfillDubberArtwork(context, source, report);
   for (const plan of plans.series) {
     const seriesId = seriesIds.get(plan.key) || plan.row.id || "";
     const episodes = normalizeEpisodes(plan.item.episodes, seriesId);
@@ -1182,6 +1268,8 @@ export {
   mergeEpisodeRecords,
   mergeCatalogItems,
   dedupeCatalogItems,
+  backfillTitleArtwork,
+  backfillDubberArtwork,
   syncCatalog,
   runMockVerification
 };

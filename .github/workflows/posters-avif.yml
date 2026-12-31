@@ -1,4 +1,4 @@
-name: Convert posters to AVIF (CI)
+name: Convert posters and avatars to AVIF (CI)
 
 on:
   schedule:
@@ -32,7 +32,7 @@ jobs:
           node-version: 22
       - name: Install sharp
         run: npm install --no-save --package-lock=false sharp@0.34.5
-      - name: Convert images to AVIF (movies and series)
+      - name: Convert images to AVIF and social cards
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://kohvdhjxcvqihvyfgodw.supabase.co' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

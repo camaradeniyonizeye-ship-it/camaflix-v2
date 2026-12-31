@@ -426,6 +426,7 @@ function docToItem(doc, source) {
     country: cleanText(doc.country || ""),
     description: cleanText(doc.description || doc.desc || doc.overview || ""),
     poster: realPoster(doc.poster || doc.img || doc.poster_url, base),
+    dubber_avatar: realPoster(doc.dubber_avatar || doc.dubber_poster || doc.interpreter_avatar || "", base),
     backdrop: realPoster(doc.backdrop || doc.poster || doc.img, base),
     trailer_url: mediaUrl(doc.trailer_url || doc.trailer || youtubeUrl(doc.description), base),
     video_url: videoUrl,
@@ -1271,7 +1272,8 @@ async function syncExternalCatalog(options = {}) {
     allowUnverified: true,
     fetch: context.fetch,
     env: context.env,
-    omdbMax: options.omdbMax
+    omdbMax: options.omdbMax,
+    processPosters: options.processPosters
   });
   return {
     report: { ...result.report, external },

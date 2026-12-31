@@ -77,7 +77,14 @@
 
     function pageUrl(item) {
       const type = item.type === "series" ? "series" : "movie";
-      return `${siteBase()}/watch.html?type=${encodeURIComponent(type)}&id=${encodeURIComponent(item.slug || item.id)}`;
+      const directory = type === "series" ? "series" : "movies";
+      const slug = String(item.slug || item.id || "title")
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || String(item.id || "title");
+      return `${siteBase()}/pages/${directory}/${encodeURIComponent(slug)}.html`;
     }
 
     function trailerUrl(item) {
@@ -141,6 +148,8 @@
       setMetaContent('meta[property="og:description"]', description);
       setMetaContent('meta[property="og:url"]', url);
       setMetaContent('meta[property="og:image"]', socialThumb);
+      setMetaContent('meta[property="og:image:width"]', "1200");
+      setMetaContent('meta[property="og:image:height"]', "630");
       setMetaContent('meta[name="twitter:card"]', "summary_large_image");
       setMetaContent('meta[name="twitter:title"]', title);
       setMetaContent('meta[name="twitter:description"]', description);
