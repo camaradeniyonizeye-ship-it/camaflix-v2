@@ -109,6 +109,33 @@
     return dubbers;
   }
 
+  function hasCatalogTitles(data) {
+    if (!data) return false;
+    if (Array.isArray(data)) return data.length > 0;
+    if (Array.isArray(data.titles) && data.titles.length) return true;
+    return (Array.isArray(data.movies) && data.movies.length > 0)
+      || (Array.isArray(data.series) && data.series.length > 0);
+  }
+
+  function titleHasMedia(item) {
+    const source = item || {};
+    if (source.video_url || source.video_url_2) return true;
+    return asArray(source.episodes).some((episode) => {
+      const entry = episode || {};
+      return Boolean(entry.url || entry.downloadUrl || entry.video_url || entry.video_url_2);
+    });
+  }
+
+  function catalogIsIncomplete(data) {
+    if (!hasCatalogTitles(data)) return true;
+    const titles = Array.isArray(data)
+      ? data
+      : asArray(data.titles).length
+        ? data.titles
+        : [...asArray(data.movies), ...asArray(data.series)];
+    return titles.some((item) => !titleHasMedia(item));
+  }
+
   async function fetchStaticCatalog() {
     const response = await window.fetch("data/catalog.json", {
       headers: { Accept: "application/json" },
@@ -151,21 +178,32 @@
   }
 
   async function fetchCatalog() {
+    let staticData = null;
     try {
-      return normalizeCatalog(await fetchStaticCatalog());
-    } catch (staticError) {
-      if (isSupabaseConfigured()) return fetchSupabaseCatalog();
-      throw staticError;
+      staticData = normalizeCatalog(await fetchStaticCatalog());
+      if (!catalogIsIncomplete(staticData) || !isSupabaseConfigured()) return staticData;
+    } catch (error) {
+      if (!isSupabaseConfigured()) throw error;
     }
+    if (isSupabaseConfigured()) {
+      try {
+        const supabaseData = await fetchSupabaseCatalog();
+        if (hasCatalogTitles(supabaseData) || !hasCatalogTitles(staticData)) return supabaseData;
+      } catch (error) {
+        if (!hasCatalogTitles(staticData)) throw error;
+      }
+    }
+    return staticData || normalizeCatalog({});
   }
 
   function readCache() {
     const cached = readStorage(config.cacheKey, null);
-    if (!cached || !cached.data || typeof cached.timestamp !== "number") return null;
+    if (!cached || catalogIsIncomplete(cached.data) || typeof cached.timestamp !== "number") return null;
     return cached;
   }
 
   function writeCache(data) {
+    if (catalogIsIncomplete(data)) return;
     writeStorage(config.cacheKey, { timestamp: Date.now(), data });
   }
 

@@ -857,7 +857,10 @@ function dedupeCatalogItems(items) {
   for (const raw of Array.isArray(items) ? items : []) {
     if (!raw || typeof raw !== "object" || !cleanText(raw.title || raw.name)) continue;
     const item = normalizeDedupeItem(raw);
-    item.mirror_urls = mirrorCandidates(item);
+    const mirrors = mergeMirrorPair(item, {});
+    item.video_url = mirrors.video_url;
+    item.video_url_2 = mirrors.video_url_2;
+    item.mirror_urls = mirrors.mirror_urls;
     if (item.type === "series") {
       item.series_key = itemKey(item);
       item.episodes = mergeEpisodeRecords(item.series_key, item.episodes);
@@ -874,6 +877,7 @@ function findExisting(item, existing) {
 }
 
 function titleValues(item) {
+  const mirrors = mergeMirrorPair(item, {});
   return {
     id: item.id || undefined,
     slug: item.slug,
@@ -887,8 +891,8 @@ function titleValues(item) {
     interpreter: item.interpreter || "",
     rating: item.rating,
     trailer_url: item.trailer_url || "",
-    video_url: item.video_url || "",
-    video_url_2: item.video_url_2 || ""
+    video_url: item.video_url || mirrors.video_url || "",
+    video_url_2: item.video_url_2 || mirrors.video_url_2 || ""
   };
 }
 
@@ -953,12 +957,53 @@ async function writeBatch(context, table, mode, rows) {
     body: JSON.stringify(rows),
     signal: AbortSignal.timeout(120000)
   });
-  if (!response.ok) throw new Error(`${table} ${mode} failed with HTTP ${response.status}`);
+  if (!response.ok) {
+    const details = await response.text().catch(() => "");
+    const error = new Error(`${table} ${mode} failed with HTTP ${response.status}${details ? `: ${details.slice(0, 300)}` : ""}`);
+    error.status = response.status;
+    throw error;
+  }
   if (mode === "insert") return response.json();
   return null;
 }
 
-async function flushPlans(context, table, plans, report, seriesIds) {
+function planMatchesRow(plan, row, table) {
+  if (table === "episodes") {
+    if (!plan.row.series_id) return false;
+    return String(row.series_id) === String(plan.row.series_id)
+      && Number(row.season) === Number(plan.row.season)
+      && Number(row.episode) === Number(plan.row.episode);
+  }
+  if (plan.row.slug && row.slug === plan.row.slug) return true;
+  return itemKey(plan.item) === itemKey(row);
+}
+
+async function reconcilePlans(context, table, plans, seriesIds) {
+  if (!context.apply || context.mock || !plans.some((plan) => !plan.row.id || plan.mode === "insert")) return;
+  let rows;
+  try {
+    rows = await fetchAll(context, table);
+  } catch (error) {
+    return;
+  }
+  for (const plan of plans) {
+    if (plan.mode === "upsert" && plan.row.id) continue;
+    const match = rows.find((row) => {
+      if (plan.row.id && String(row.id) === String(plan.row.id)) return true;
+      return planMatchesRow(plan, row, table);
+    });
+    if (!match) continue;
+    plan.row.id = match.id;
+    plan.mode = "upsert";
+    plan.item.id = match.id;
+    plan.item.isNew = false;
+    if (table !== "episodes" && match.slug) plan.row.slug = match.slug;
+    if (table === "series" && seriesIds) seriesIds.set(plan.key, match.id);
+  }
+}
+
+async function flushPlans(context, table, plans, report, seriesIds, attempt = 0) {
+  await reconcilePlans(context, table, plans, seriesIds);
   const groups = new Map();
   plans.forEach((plan) => {
     if (!groups.has(plan.mode)) groups.set(plan.mode, []);
@@ -968,7 +1013,16 @@ async function flushPlans(context, table, plans, report, seriesIds) {
     for (let offset = 0; offset < group.length; offset += 100) {
       const batch = group.slice(offset, offset + 100);
       const rows = batch.map((plan) => plan.row);
-      const saved = context.apply ? await writeBatch(context, table, mode, rows) : null;
+      let saved = null;
+      try {
+        saved = context.apply ? await writeBatch(context, table, mode, rows) : null;
+      } catch (error) {
+        if (error.status === 409 && attempt < 1) {
+          await flushPlans(context, table, batch, report, seriesIds, attempt + 1);
+          continue;
+        }
+        throw error;
+      }
       report.batches.push({ table, mode, count: batch.length });
       if (Array.isArray(saved)) {
         saved.forEach((row, index) => {

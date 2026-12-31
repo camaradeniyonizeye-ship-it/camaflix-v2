@@ -924,13 +924,48 @@ async function crawlDadym(context) {
   };
 }
 
+function mujyosiMediaUrl(value, base) {
+  const url = safeUrl(value, base);
+  if (!url) return "";
+  try {
+    const parsed = new URL(url);
+    const hostname = parsed.hostname.toLowerCase();
+    if (/(^|\.)(youtube\.com|youtu\.be|image\.tmdb\.org|media\.themoviedb\.org)$/i.test(hostname)) return "";
+    const knownHost = /(^|\.)(isatafilez\.my|mediafire\.com|drive\.google\.com|mega\.nz|mediadelivery\.net)$/i.test(hostname);
+    const mediaFile = /\.(?:mp4|m3u8|mkv|avi|webm|mov|vob)(?:$|[/?#])/i.test(url);
+    const mediaPath = /\/(?:files|download|stream|e)(?:\/|$)/i.test(parsed.pathname)
+      || (knownHost && /\/(?:embed|watch|play)(?:\/|$)/i.test(parsed.pathname));
+    return knownHost || mediaFile || mediaPath ? parsed.toString() : "";
+  } catch (error) {
+    return "";
+  }
+}
+
+function extractMujyosiDownloads(html, base) {
+  const candidates = [];
+  const source = String(html || "");
+  for (const match of source.matchAll(/(?:href|src|data-url|data-link|data-video|data-src)\s*=\s*["']([^"']+)["']/gi)) {
+    candidates.push(match[1]);
+  }
+  for (const match of source.matchAll(/https?:\/\/[^\s"'<>\\]+/gi)) {
+    candidates.push(match[0]);
+  }
+  const urls = [];
+  for (const candidate of candidates) {
+    const url = mujyosiMediaUrl(candidate, base);
+    if (url && !urls.includes(url)) urls.push(url);
+  }
+  return urls;
+}
+
 function parseMujyosiDetail(html, id, type) {
   let title = stripTags((html.match(/<title>([^<]+)<\/title>/i) || [])[1] || "");
   title = title.replace(/\s*-\s*Download Free.*$/i, "").replace(/\s*-\s*Agasobanuye.*$/i, "").trim();
   if (!title) return null;
   const dubber = stripTags((html.match(/Agasobanuye by ([A-Za-z .'’-]{2,40})</i) || [])[1] || "");
   const poster = realPoster((html.match(/https:\/\/image\.tmdb\.org\/t\/p\/(?:w500|original)\/[A-Za-z0-9._-]+\.(?:jpg|png|webp)/i) || [])[0] || "");
-  const downloads = [...new Set([...html.matchAll(/https:\/\/isatafilez\.my\/[^"'\s<>\\]+/g)].map((match) => safeUrl(match[0])).filter(Boolean))];
+  const detailUrl = `https://mujyosi.store/${type}/${id}`;
+  const downloads = extractMujyosiDownloads(html, detailUrl);
   const text = stripTags(html.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " "));
   const year = yearFrom((text.match(/Y Year\s+((?:19|20)\d{2})\b/) || text.match(/\b((?:19|20)\d{2})\b/) || [])[1]);
   const ratingMatch = text.match(/Advertisement\s+(\d(?:\.\d)?)\s+/) || text.match(/^\s*(\d(?:\.\d)?)\s+/);
@@ -950,7 +985,7 @@ function parseMujyosiDetail(html, id, type) {
     poster,
     description: stripTags(description),
     trailer: youtubeUrl(html),
-    detail_url: `https://mujyosi.store/${type}/${id}`,
+    detail_url: detailUrl,
     parts: downloads.map((url, index) => {
       const episode = url.match(/Ep(\d+)/i);
       const number = episode ? Number(episode[1]) : index + 1;

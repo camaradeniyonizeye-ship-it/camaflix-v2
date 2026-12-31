@@ -42,7 +42,7 @@
     cacheTTL: 6 * 60 * 60 * 1000,
     commentCacheTTL: 5 * 60 * 1000,
     commentCacheKey: "camaflix.comments.v1",
-    cacheKey: "camaflix.catalog.v2",
+    cacheKey: "camaflix.catalog.v3",
     continueWatchingKey: "camaflix.continue-watching.v1",
     watchlistKey: "camaflix.watchlist.v1",
     dataSaverKey: "camaflix.data-saver",
