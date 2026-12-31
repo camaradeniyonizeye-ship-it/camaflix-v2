@@ -1,38 +1,38 @@
-const SHELL_CACHE = "camaflix-shell-v4";
-const RUNTIME_CACHE = "camaflix-runtime-v4";
+const SHELL_CACHE = "camaflix-shell-v5";
+const RUNTIME_CACHE = "camaflix-runtime-v5";
+const OFFLINE_URL = "/offline.html";
 const APP_SHELL = [
-  "./",
-  "./index.html",
-  "./movies.html",
-  "./series.html",
-  "./watch.html",
-  "./vip.html",
-  "./refer.html",
-  "./about.html",
-  "./privacy.html",
-  "./terms.html",
-  "./dmca.html",
-  "./admin.html",
-  "./offline.html",
-  "./css/style.css",
-  "./js/config.js",
-  "./js/nav.js",
-  "./js/atmosphere.js",
-  "./js/api.js",
-  "./js/trailer.js",
-  "./js/comments.js",
-  "./js/app.js",
-  "./js/player.js",
-  "./js/stream-router.js",
-  "./js/admin.js",
-  "./manifest.json",
-  "./assets/social-card.jpg"
+  "/index.html",
+  "/movies.html",
+  "/series.html",
+  "/watch.html",
+  "/vip.html",
+  "/refer.html",
+  "/about.html",
+  "/privacy.html",
+  "/terms.html",
+  "/dmca.html",
+  "/admin.html",
+  "/offline.html",
+  "/css/style.css",
+  "/js/config.js",
+  "/js/nav.js",
+  "/js/atmosphere.js",
+  "/js/api.js",
+  "/js/trailer.js",
+  "/js/comments.js",
+  "/js/app.js",
+  "/js/player.js",
+  "/js/stream-router.js",
+  "/js/admin.js",
+  "/manifest.json",
+  "/assets/social-card.jpg"
 ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(SHELL_CACHE)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then((cache) => Promise.all(APP_SHELL.map((path) => cache.add(path).catch(() => undefined))))
       .then(() => self.skipWaiting())
   );
 });
@@ -47,43 +47,59 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-async function catalogResponse(request, event) {
-  const cache = await caches.open(RUNTIME_CACHE);
-  const cached = await cache.match(request);
-  const network = fetch(request).then((response) => {
-    if (!response.ok) return response;
-    return cache.put(request, response.clone()).then(() => response);
+function emptyCatalogResponse() {
+  return new Response(JSON.stringify({ movies: [], series: [], titles: [], abasobanuzi: [], interpreters: [] }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" }
   });
-  if (cached) {
-    event.waitUntil(network.catch(() => undefined));
-    return cached;
-  }
+}
+
+async function catalogResponse(request, event) {
   try {
+    const cache = await caches.open(RUNTIME_CACHE);
+    const cached = await cache.match(request);
+    const network = fetch(event.request).then(async (response) => {
+      if (response.ok) {
+        await cache.put(request, response.clone()).catch(() => undefined);
+      }
+      return response;
+    });
+    if (cached) {
+      event.waitUntil(network.catch(() => undefined));
+      return cached;
+    }
     return await network;
   } catch (error) {
-    return new Response(JSON.stringify({ movies: [], series: [], titles: [], abasobanuzi: [], interpreters: [] }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" }
-    });
+    return emptyCatalogResponse();
   }
 }
 
-async function shellResponse(request) {
-  const cached = await caches.match(request, { ignoreSearch: true });
+async function offlineResponse(request) {
+  if (request.mode === "navigate") {
+    const cached = await caches.match(OFFLINE_URL).catch(() => undefined);
+    if (cached) return cached;
+    try {
+      const response = await fetch(OFFLINE_URL);
+      if (response.ok) return response;
+    } catch (error) {
+      return new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    }
+  }
+  return new Response("Service unavailable", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}
+
+async function shellResponse(request, event) {
+  const cached = await caches.match(request, { ignoreSearch: true }).catch(() => undefined);
   if (cached) return cached;
   try {
-    const response = await fetch(request);
+    const response = await fetch(event.request);
     if (response.ok) {
       const cache = await caches.open(SHELL_CACHE);
-      await cache.put(request, response.clone());
+      await cache.put(request, response.clone()).catch(() => undefined);
     }
     return response;
   } catch (error) {
-    if (request.mode === "navigate") {
-      const offline = await caches.match("./offline.html");
-      if (offline) return offline;
-    }
-    return Response.error();
+    return fetch(event.request).catch(() => offlineResponse(request));
   }
 }
 
@@ -93,8 +109,8 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.endsWith("/data/catalog.json")) {
-    event.respondWith(catalogResponse(request, event));
+    event.respondWith(catalogResponse(request, event).catch(() => emptyCatalogResponse()));
     return;
   }
-  event.respondWith(shellResponse(request));
+  event.respondWith(shellResponse(request, event).catch(() => offlineResponse(request)));
 });
