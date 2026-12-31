@@ -295,7 +295,8 @@
       await uploadStorageObject(posterPath, pendingPoster.posterBlob);
       await uploadStorageObject(socialPath, pendingPoster.socialBlob);
       const base = config.supabase.url.replace(/\/+$/, "");
-      const publicUrl = `${base}/storage/v1/object/public/${encodeURIComponent(bucket)}/${storagePath(posterPath)}`;
+      const encodedBucket = encodeURIComponent(bucket);
+      const publicUrl = `${base}/storage/v1/object/public/${encodedBucket}/${storagePath(posterPath)}`;
       elements.poster.value = publicUrl;
       setPosterStatus(`Uploaded ${formatBytes(pendingPoster.posterBlob.size)} AVIF and ${formatBytes(pendingPoster.socialBlob.size)} social card.`, false);
       pendingPoster = null;

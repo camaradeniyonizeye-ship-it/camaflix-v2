@@ -5,6 +5,9 @@ const DEFAULT_SUPABASE_URL = "https://kohvdhjxcvqihvyfgodw.supabase.co";
 const POSTER_BUCKET_PATH = "posters%20bucket";
 const MAX_ASSET_BYTES = 65 * 1024;
 const FETCH_TIMEOUT_MS = 15000;
+const CONCURRENCY = 6;
+const TIME_BUDGET_MS = 45 * 60 * 1000;
+const MAX_ROUNDS = 40;
 const SUPABASE_URL = (process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, "");
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const DRY = process.argv.includes("--dry");
@@ -182,7 +185,7 @@ function headers() {
 async function fetchRows(table) {
   const config = TABLES[table];
   const column = config.source;
-  const filter = `&${column}=not.is.null&${column}=neq.`;
+  const filter = `&${column}=not.is.null&${column}=neq.&${column}=not.ilike.${encodeURIComponent("%.avif")}`;
   const response = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=${config.select}${filter}&order=id.asc&limit=${ROUND_LIMIT}`, {
     headers: headers(),
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
@@ -207,8 +210,13 @@ async function main() {
   if (!SERVICE_KEY) throw new Error("SUPABASE_SERVICE_ROLE_KEY is required");
   const started = Date.now();
   const summary = { converted: 0, dry: 0, skipped: 0, errors: [], rounds: 0 };
-  for (let round = 0; round < 40; round += 1) {
-    if (Date.now() - started > 45 * 60 * 1000) break;
+  console.log(`[avif] start ${DRY ? "(DRY RUN)" : ""} — limit ${ROUND_LIMIT}/table/round, budget ${TIME_BUDGET_MS / 60000} min`);
+  console.log(`[avif] tables: ${Object.keys(TABLES).join(", ")}`);
+  for (let round = 0; round < MAX_ROUNDS; round += 1) {
+    if (Date.now() - started > TIME_BUDGET_MS) {
+      console.log(`[avif] time budget reached after round ${round}`);
+      break;
+    }
     const queue = [];
     for (const table of Object.keys(TABLES)) {
       try {
@@ -217,10 +225,15 @@ async function main() {
         if (table !== "dubbers") throw error;
       }
     }
-    if (!queue.length) break;
+    if (!queue.length) {
+      console.log(`[avif] all tables fully converted after ${round} round(s)`);
+      break;
+    }
     summary.rounds = round + 1;
-    const workers = Array.from({ length: Math.min(6, queue.length) }, async () => {
+    console.log(`[avif] round ${round + 1}: ${queue.length} row(s) queued`);
+    const workers = Array.from({ length: Math.min(CONCURRENCY, queue.length) }, async () => {
       while (queue.length) {
+        if (Date.now() - started > TIME_BUDGET_MS) return;
         const row = queue.shift();
         try {
           const config = TABLES[row.__table];
