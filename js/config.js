@@ -22,7 +22,7 @@
     },
     supabase: {
       url: "https://kohvdhjxcvqihvyfgodw.supabase.co",
-      anonKey: "YOUR_SUPABASE_ANON_KEY"
+      anonKey: "sb_publishable_Ez6mjEaJctfGOr783XC_Gg_a-yKaKgB"
     },
     tables: {
       movies: "movies",
