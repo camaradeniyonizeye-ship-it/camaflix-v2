@@ -1,5 +1,5 @@
-const SHELL_CACHE = "camaflix-shell-v5";
-const RUNTIME_CACHE = "camaflix-runtime-v5";
+const SHELL_CACHE = "camaflix-shell-v6";
+const RUNTIME_CACHE = "camaflix-runtime-v6";
 const OFFLINE_URL = "/offline.html";
 const APP_SHELL = [
   "/index.html",
@@ -89,8 +89,11 @@ async function offlineResponse(request) {
 }
 
 async function shellResponse(request, event) {
-  const cached = await caches.match(request, { ignoreSearch: true }).catch(() => undefined);
-  if (cached) return cached;
+  const navigation = request.mode === "navigate";
+  if (!navigation) {
+    const cached = await caches.match(request, { ignoreSearch: true }).catch(() => undefined);
+    if (cached) return cached;
+  }
   try {
     const response = await fetch(event.request);
     if (response.ok) {
@@ -99,6 +102,8 @@ async function shellResponse(request, event) {
     }
     return response;
   } catch (error) {
+    const cached = await caches.match(request, { ignoreSearch: true }).catch(() => undefined);
+    if (cached) return cached;
     return fetch(event.request).catch(() => offlineResponse(request));
   }
 }
